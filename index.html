@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  ゲーデル数化アプリ（拡張版）— 単一 index.html / 外部依存なし / BigInt
+  ----------------------------------------------------------------------------
+  共通: 各文字 = Unicodeコードポイント + 1（指数0・値0を回避）
+        絵文字等サロゲートは Array.from() でコードポイント単位に分割
+  方式① 素数指数法 : G = 2^g1 × 3^g2 × 5^g3 × …（i番目の素数^符号値）
+                     デコードは p進付値を倍加法で高速算出
+  方式② 連結法     : 各符号値を6桁ゼロ埋めで連結し先頭に 1 を付加
+                     （例 "AB" → 66,67 → 1000066000067）桁数は文字数に線形
+  方式③ 対関数     : カントール π(x,y)=(x+y)(x+y+1)/2+y を左畳み込み
+                     出力は n:値 形式（n=文字数をメタデータ保持）
+                     整数平方根はニュートン法をBigIntで自前実装（Math.sqrt不使用）
+  注: 方式③は桁数がほぼ二重指数的に増大するため実用上限を18文字に設定
+  ============================================================================
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e1119">
+<meta name="description" content="文字列を3方式でゲーデル数へ符号化・逆変換する計算ツール。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ゲーデル数化">
+<title>ゲーデル数化 · Gödel Numbering</title>
+<style>
+  :root{
+    --bg:#0e1119; --surface:#171b26; --surface2:#1e2431; --line:#2b3242;
+    --text:#e7eaf2; --muted:#8b93a7; --faint:#5b6379;
+    --gold:#e0b064;   /* 方式① 素数指数 */
+    --cyan:#56c4d0;   /* 方式② 連結     */
+    --violet:#ab8ff0; /* 方式③ 対関数   */
+    --danger:#e5806f;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Hiragino Mincho ProN",serif;
+    --sans:-apple-system,system-ui,"Helvetica Neue","Hiragino Sans",sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(224,176,100,.06), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, rgba(171,143,240,.06), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:var(--sans); line-height:1.55;
+    padding:max(16px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:680px;margin:0 auto}
+
+  header{padding:14px 4px 20px;border-bottom:1px solid var(--line);margin-bottom:18px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);opacity:.85}
+  h1{font-family:var(--serif);font-weight:600;font-size:30px;line-height:1.1;margin:8px 0 4px;letter-spacing:.01em}
+  h1 .en{color:var(--muted);font-style:italic;font-size:19px;font-weight:400}
+  .lede{color:var(--muted);font-size:13px;margin:0}
+
+  /* タブ */
+  .tabs{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
+  .tab{flex:1;min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--muted);
+       font-family:var(--sans);font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
+  .tab[aria-selected="true"]{background:var(--surface2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+
+  /* 方式セグメント */
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+  .seg button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+    color:var(--muted);font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:.15s;line-height:1.1}
+  .seg button .no{font-family:var(--mono);font-size:15px}
+  .seg button[data-m="1"][aria-pressed="true"]{border-color:var(--gold);   color:var(--gold);   background:rgba(224,176,100,.10)}
+  .seg button[data-m="2"][aria-pressed="true"]{border-color:var(--cyan);   color:var(--cyan);   background:rgba(86,196,208,.10)}
+  .seg button[data-m="3"][aria-pressed="true"]{border-color:var(--violet); color:var(--violet); background:rgba(171,143,240,.10)}
+
+  .explain{font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);
+    border-left:3px solid var(--accent,var(--line));border-radius:8px;padding:9px 12px;margin-bottom:16px;font-family:var(--mono)}
+
+  label.fld{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em;margin:0 2px 6px}
+  textarea{width:100%;min-height:84px;resize:vertical;background:var(--surface);color:var(--text);
+    border:1px solid var(--line);border-radius:12px;padding:13px;font-family:var(--mono);font-size:16px;line-height:1.5}
+  textarea:focus{outline:2px solid var(--accent,var(--gold));outline-offset:1px;border-color:transparent}
+
+  .warn{margin:10px 0 0;padding:9px 12px;border-radius:8px;font-size:12.5px;display:none}
+  .warn.show{display:block}
+  .warn.caution{background:rgba(224,176,100,.10);border:1px solid rgba(224,176,100,.35);color:#f0cf9a}
+  .warn.error{background:rgba(229,128,111,.10);border:1px solid rgba(229,128,111,.4);color:#f2ab9e}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px;margin-top:16px}
+  .card h2{margin:0 0 10px;font-family:var(--serif);font-weight:600;font-size:15px;letter-spacing:.02em;
+    display:flex;align-items:center;gap:8px;color:var(--text)}
+  .card h2 .dot{width:8px;height:8px;border-radius:50%;flex:none}
+  .hint{font-size:11.5px;color:var(--faint);margin:2px 0 0}
+
+  /* 素因数分解 */
+  .factor{font-family:var(--mono);font-size:17px;word-break:break-all;line-height:2}
+  .factor .term{display:inline-block;margin-right:2px}
+  .factor sup{font-size:.62em}
+  .factor .times{color:var(--faint);margin:0 4px}
+
+  /* 10進 */
+  .num{font-family:var(--mono);font-size:14px;word-break:break-all;background:var(--bg);
+    border:1px solid var(--line);border-radius:10px;padding:12px;max-height:230px;overflow:auto;line-height:1.65}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:11px;font-size:13px}
+  .meta b{font-family:var(--mono);color:var(--text)}
+  .meta .k{color:var(--muted)}
+  .approx{font-family:var(--mono);color:var(--gold)}
+
+  .row{display:flex;gap:8px;margin-top:12px}
+  .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+  .btn:active{transform:translateY(1px)}
+  .btn.copied{border-color:var(--gold);color:var(--gold)}
+
+  /* 比較バー */
+  .bars{display:flex;flex-direction:column;gap:11px}
+  .bar-row .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;margin-bottom:5px}
+  .bar-row .name{font-weight:600}
+  .bar-row .val{font-family:var(--mono);color:var(--muted)}
+  .track{height:12px;border-radius:6px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+  .fill{height:100%;border-radius:6px 0 0 6px;transition:width .35s ease}
+  .cmp-note{font-size:11px;color:var(--faint);margin-top:10px;font-family:var(--mono)}
+
+  /* 対応表 */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+  td.mono,th.mono{font-family:var(--mono)}
+  td .ch{display:inline-block;min-width:1.4em;text-align:center;background:var(--surface2);border-radius:5px;padding:1px 5px}
+  .tbl-scroll{max-height:260px;overflow:auto;border-radius:10px;border:1px solid var(--line)}
+  .tbl-scroll table th{position:sticky;top:0;background:var(--surface);z-index:1}
+
+  /* デコード出力 */
+  .out{font-family:var(--mono);font-size:16px;word-break:break-all;white-space:pre-wrap;background:var(--bg);
+    border:1px solid var(--line);border-radius:10px;padding:13px;min-height:52px}
+  .out.empty{color:var(--faint)}
+
+  footer{margin-top:26px;text-align:center;font-size:11px;color:var(--faint);font-family:var(--mono);letter-spacing:.04em}
+  .hidden{display:none!important}
+  ::selection{background:rgba(224,176,100,.28)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Formal Systems · 数の言語</div>
+    <h1>ゲーデル数化 <span class="en">Gödel numbering</span></h1>
+    <p class="lede">文字列を一意な自然数へ符号化する3方式を、逆変換つきで。</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tabEnc" role="tab" aria-selected="true">エンコード</button>
+    <button class="tab" id="tabDec" role="tab" aria-selected="false">デコード</button>
+  </div>
+
+  <div class="seg" role="group" aria-label="符号化方式">
+    <button data-m="1" aria-pressed="true"><span class="no">①</span>素数指数法</button>
+    <button data-m="2" aria-pressed="false"><span class="no">②</span>連結法</button>
+    <button data-m="3" aria-pressed="false"><span class="no">③</span>対関数</button>
+  </div>
+  <div class="explain" id="explain"></div>
+
+  <!-- ============ エンコード ============ -->
+  <section id="encPanel">
+    <label class="fld" for="encIn">入力テキスト（日本語・絵文字・改行・空白すべて可）</label>
+    <textarea id="encIn" placeholder="例）高坂麗奈  /  AB  /  😀" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+    <div class="warn" id="encWarn"></div>
+
+    <div class="card hidden" id="cardFactor">
+      <h2><span class="dot" style="background:var(--gold)"></span>素因数分解（方式①）</h2>
+      <div class="factor" id="factor"></div>
+    </div>
+
+    <div class="card hidden" id="cardNum">
+      <h2><span class="dot" id="numDot"></span>10進表記</h2>
+      <div class="num" id="num"></div>
+      <div class="meta">
+        <span><span class="k">総桁数</span> <b id="digits">0</b></span>
+        <span><span class="k">概数</span> <b class="approx" id="approx">—</b></span>
+      </div>
+      <div class="row">
+        <button class="btn" id="copyBtn">結果をコピー</button>
+        <button class="btn hidden" id="copyDec">③デコード文字列をコピー</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="cardCmp">
+      <h2><span class="dot" style="background:linear-gradient(90deg,var(--gold),var(--cyan),var(--violet))"></span>3方式の桁数比較</h2>
+      <div class="bars" id="bars"></div>
+      <p class="cmp-note">バー長は log₁₀(桁数) に比例（桁違いの差を可視化）。実際の桁数は右側の数値。</p>
+    </div>
+
+    <div class="card hidden" id="cardMap">
+      <h2><span class="dot" style="background:var(--faint)"></span>文字対応表</h2>
+      <p class="hint">各文字 → コードポイント → 符号値（= コードポイント + 1）</p>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>#</th><th>文字</th><th class="mono">コードポイント</th><th class="mono">符号値</th></tr></thead>
+          <tbody id="mapBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ デコード ============ -->
+  <section id="decPanel" class="hidden">
+    <label class="fld" for="decIn">符号（整数）を入力 <span id="decFmt"></span></label>
+    <textarea id="decIn" placeholder="例）1000066000067" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="text"></textarea>
+    <div class="warn" id="decWarn"></div>
+    <div class="card">
+      <h2><span class="dot" id="decDot"></span>復元された文字列</h2>
+      <div class="out empty" id="decOut">—</div>
+      <div class="row"><button class="btn" id="copyDecOut">文字列をコピー</button></div>
+    </div>
+  </section>
+
+  <footer>
+    <button class="btn hidden" id="installBtn" style="margin-bottom:14px">ホーム画面にインストール</button>
+    <div>PWA · 完全オフライン動作 · 外部依存なし · BigInt演算</div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ===================== 符号化コア（Node検証済ロジックを内包） ===================== */
+const WIDTH = 6;                    // 方式②の固定桁
+const PAIR_MAX = 18;               // 方式③の実用上限（桁数がほぼ二重指数で増大）
+const WARN1 = 30, WARN3 = 15;      // 巨大化警告のしきい値
+
+const symbols = str => Array.from(str).map(ch => BigInt(ch.codePointAt(0)) + 1n);
+const fromSymbols = vals => vals.map(v => String.fromCodePoint(Number(v - 1n))).join('');
+
+function makePrimeGen(){
+  const primes=[2n]; let cand=3n;
+  return i=>{ while(primes.length<=i){ let ok=true;
+      for(const p of primes){ if(p*p>cand)break; if(cand%p===0n){ok=false;break;} }
+      if(ok)primes.push(cand); cand+=2n; } return primes[i]; };
+}
+// 方式①
+function encodePrime(str){ const gs=symbols(str),gen=makePrimeGen(); let n=1n; const f=[];
+  gs.forEach((g,i)=>{ const p=gen(i); n*=p**g; f.push([p,g]); }); return {value:n,factors:f}; }
+function pval(n,p){ if(n%p!==0n)return{e:0n,n}; const P=[p];
+  while(true){ const sq=P[P.length-1]**2n; if(n%sq===0n)P.push(sq); else break; }
+  let e=0n; for(let k=P.length-1;k>=0;k--){ const st=1n<<BigInt(k);
+    while(n%P[k]===0n){ n/=P[k]; e+=st; } } return {e,n}; }
+function decodePrime(n){ if(n<1n)throw new Error('1以上の整数を入力してください');
+  const gen=makePrimeGen(),gs=[]; let i=0;
+  while(n>1n){ const p=gen(i); const {e,n:r}=pval(n,p);
+    if(e===0n)throw new Error('素数指数法の構造ではありません（連続する素数の指数が1以上である必要があります）');
+    gs.push(e); n=r; i++; } return fromSymbols(gs); }
+// 方式②
+function encodeConcat(str){ const gs=symbols(str); let s='';
+  for(const g of gs){ const t=g.toString();
+    if(t.length>WIDTH)throw new Error(`連結法は符号値${WIDTH}桁まで（U+F423E以下）。この文字は非対応です`);
+    s+=t.padStart(WIDTH,'0'); } return {value:BigInt('1'+s)}; }
+function decodeConcat(n){ let s=n.toString();
+  if(s[0]!=='1')throw new Error('連結法の値は先頭が 1 で始まる必要があります');
+  s=s.slice(1); if(s.length%WIDTH!==0)throw new Error(`桁数が ${WIDTH} の倍数ではありません`);
+  const gs=[]; for(let i=0;i<s.length;i+=WIDTH)gs.push(BigInt(s.slice(i,i+WIDTH)));
+  return fromSymbols(gs); }
+// 方式③
+function isqrt(n){ if(n<0n)throw new Error('負数の平方根'); if(n<2n)return n;
+  const bits=n.toString(2).length; let x=1n<<BigInt((bits>>1)+1);
+  while(true){ const y=(x+n/x)>>1n; if(y>=x)break; x=y; } return x; }
+const cpair=(x,y)=>{ const w=x+y; return w*(w+1n)/2n+y; };
+function cunpair(z){ const w=(isqrt(8n*z+1n)-1n)/2n; const t=w*(w+1n)/2n; const y=z-t; return [w-y,y]; }
+function encodePairing(str){ const gs=symbols(str); if(gs.length===0)return{value:0n,n:0};
+  let a=gs[0]; for(let i=1;i<gs.length;i++)a=cpair(a,gs[i]); return {value:a,n:gs.length}; }
+function decodePairing(n,count){ if(count<=0)throw new Error('文字数 n が不正です');
+  if(count===1)return fromSymbols([n]); let z=n; const gs=[];
+  for(let i=count;i>=2;i--){ const [x,y]=cunpair(z); gs.push(y); z=x; }
+  gs.push(z); gs.reverse(); return fromSymbols(gs); }
+
+/* ===================== 概数・桁数 ===================== */
+function digitsOf(bi){ return bi.toString().length; }
+function approx(nStr){
+  if(nStr==='0')return '0';
+  const exp=nStr.length-1;
+  let hn=Math.round(parseInt(nStr.slice(0,3).padEnd(3,'0'),10)/10);
+  let e=exp,m; if(hn>=100){ m='1.0'; e=exp+1; } else { const h=hn.toString().padStart(2,'0'); m=h[0]+'.'+h[1]; }
+  return `約 ${m} × 10^${e}`;
+}
+
+/* ===================== UI 状態 ===================== */
+const EXPL = {
+ 1:{c:'--gold',  t:'G = 2^g₁ × 3^g₂ × 5^g₃ × …　（i番目の素数を符号値で累乗）素因数分解の一意性で復元。'},
+ 2:{c:'--cyan',  t:'各符号値を6桁ゼロ埋めで連結し先頭に 1 を付加。桁数は文字数に線形（長文向き）。'},
+ 3:{c:'--violet',t:'π(x,y)=(x+y)(x+y+1)/2+y を左畳み込み。出力は n:値 形式。文字数増で桁数が急膨張。'}
+};
+const DOT = {1:'var(--gold)',2:'var(--cyan)',3:'var(--violet)'};
+let method = 1, tab = 'enc';
+
+const $=id=>document.getElementById(id);
+const debounce=(fn,ms)=>{ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a),ms); }; };
+
+function setMethod(m){
+  method=m;
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m==String(m)));
+  const ex=EXPL[m]; const exEl=$('explain');
+  exEl.textContent=ex.t; exEl.style.setProperty('--accent',`var(${ex.c})`);
+  document.documentElement.style.setProperty('--accent',`var(${ex.c})`);
+  $('numDot').style.background=DOT[m]; $('decDot').style.background=DOT[m];
+  $('encIn').style.setProperty('--accent',`var(${ex.c})`);
+  $('decFmt').textContent = m===3 ? '（方式③は n:値 形式）' : '';
+  $('decIn').placeholder = m===1?'例）… 素因数分解される大きな整数' : m===2?'例）1000066000067' : '例）2:1234';
+  runEncode(); runDecode();
+}
+function setTab(t){
+  tab=t;
+  $('tabEnc').setAttribute('aria-selected',t==='enc');
+  $('tabDec').setAttribute('aria-selected',t==='dec');
+  $('encPanel').classList.toggle('hidden',t!=='enc');
+  $('decPanel').classList.toggle('hidden',t!=='dec');
+}
+
+/* ===================== エンコード描画 ===================== */
+function renderFactor(factors){
+  const el=$('factor'); el.innerHTML='';
+  factors.forEach(([p,g],i)=>{
+    if(i>0){ const x=document.createElement('span'); x.className='times'; x.textContent='×'; el.appendChild(x); }
+    const term=document.createElement('span'); term.className='term';
+    term.innerHTML=`${p}<sup>${g}</sup>`;
+    el.appendChild(term);
+  });
+}
+function renderNum(bi){
+  const s=bi.toString(), d=s.length;
+  const el=$('num');
+  if(d>300000){ el.textContent=s.slice(0,3000)+`\n…（中略 ${d-6000} 桁）…\n`+s.slice(-3000); }
+  else el.textContent=s;
+  $('digits').textContent=d.toLocaleString('ja-JP');
+  $('approx').textContent=approx(s);
+  return s;
+}
+function renderMap(str){
+  const chars=Array.from(str), body=$('mapBody'); body.innerHTML='';
+  const cap=Math.min(chars.length,500);
+  for(let i=0;i<cap;i++){
+    const ch=chars[i], cp=ch.codePointAt(0);
+    const disp = ch==='\n'?'⏎' : ch==='\t'?'⇥' : ch===' '?'␣' : ch;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="mono">${i+1}</td><td><span class="ch">${escapeHtml(disp)}</span></td>`+
+      `<td class="mono">U+${cp.toString(16).toUpperCase().padStart(4,'0')} (${cp})</td>`+
+      `<td class="mono">${cp+1}</td>`;
+    body.appendChild(tr);
+  }
+  if(chars.length>cap){ const tr=document.createElement('tr');
+    tr.innerHTML=`<td colspan="4" class="mono" style="color:var(--faint)">… 他 ${chars.length-cap} 文字</td>`; body.appendChild(tr); }
+}
+function renderCompare(str){
+  const n=Array.from(str).length; const rows=[];
+  try{ rows.push(['① 素数指数法','var(--gold)',digitsOf(encodePrime(str).value)]); }
+  catch(e){ rows.push(['① 素数指数法','var(--gold)',null]); }
+  try{ rows.push(['② 連結法','var(--cyan)',digitsOf(encodeConcat(str).value)]); }
+  catch(e){ rows.push(['② 連結法','var(--cyan)',null]); }
+  if(n<=PAIR_MAX){ rows.push(['③ 対関数','var(--violet)',digitsOf(encodePairing(str).value)]); }
+  else rows.push(['③ 対関数','var(--violet)',null,`${PAIR_MAX}文字超で省略`]);
+  const maxLog=Math.max(...rows.map(r=>r[2]?Math.log10(r[2]+1):0),0.001);
+  const el=$('bars'); el.innerHTML='';
+  rows.forEach(([name,color,dg,note])=>{
+    const w= dg? Math.max(3,(Math.log10(dg+1)/maxLog)*100) : 0;
+    const div=document.createElement('div'); div.className='bar-row';
+    div.innerHTML=`<div class="top"><span class="name" style="color:${color}">${name}</span>`+
+      `<span class="val">${dg!=null?dg.toLocaleString('ja-JP')+' 桁':(note||'非対応')}</span></div>`+
+      `<div class="track"><div class="fill" style="width:${w}%;background:${color}"></div></div>`;
+    el.appendChild(div);
+  });
+}
+function showWarn(el,type,msg){ el.className='warn show '+type; el.textContent=msg; }
+function hideWarn(el){ el.className='warn'; }
+
+let lastEncoded='';
+function runEncode(){
+  const str=$('encIn').value;
+  const cards=['cardFactor','cardNum','cardCmp','cardMap'];
+  const w=$('encWarn'); hideWarn(w);
+  $('copyDec').classList.add('hidden');
+  if(str===''){ cards.forEach(c=>$(c).classList.add('hidden')); lastEncoded=''; return; }
+  const n=Array.from(str).length;
+
+  // 方式③ 実用上限の保護
+  if(method===3 && n>PAIR_MAX){
+    cards.forEach(c=>$(c).classList.add('hidden')); $('cardCmp').classList.remove('hidden');
+    renderCompare(str);
+    showWarn(w,'error',`方式③（対関数）は約${PAIR_MAX}文字までが実用上限です。桁数が文字数に対しほぼ二重指数的に増大するため、この長さは計算を停止しました。①素数指数法・②連結法をご利用ください。`);
+    return;
+  }
+  // 巨大化の注意
+  if(method===1 && n>WARN1) showWarn(w,'caution',`方式①は${WARN1}文字超で数が急激に巨大化します（表示・コピーが重くなる場合があります）。`);
+  else if(method===3 && n>WARN3) showWarn(w,'caution',`方式③は${WARN3}文字超で桁数が急膨張します（現在 ${n} 文字）。`);
+
+  try{
+    let bi, factors=null, decStr=null;
+    if(method===1){ const r=encodePrime(str); bi=r.value; factors=r.factors; }
+    else if(method===2){ bi=encodeConcat(str).value; }
+    else { const r=encodePairing(str); bi=r.value; decStr=`${r.n}:${r.value}`; }
+
+    // 素因数分解カード（①のみ）
+    if(method===1){ $('cardFactor').classList.remove('hidden'); renderFactor(factors); }
+    else $('cardFactor').classList.add('hidden');
+
+    // 10進カード
+    $('cardNum').classList.remove('hidden');
+    lastEncoded=renderNum(bi);
+    if(method===3){ $('copyDec').classList.remove('hidden'); $('copyDec').dataset.val=decStr; }
+
+    // 比較・対応表
+    $('cardCmp').classList.remove('hidden'); renderCompare(str);
+    $('cardMap').classList.remove('hidden'); renderMap(str);
+  }catch(err){
+    cards.forEach(c=>$(c).classList.add('hidden'));
+    showWarn(w,'error',err.message);
+  }
+}
+
+/* ===================== デコード描画 ===================== */
+function runDecode(){
+  const raw=$('decIn').value.trim();
+  const w=$('decWarn'), out=$('decOut');
+  hideWarn(w);
+  if(raw===''){ out.textContent='—'; out.classList.add('empty'); return; }
+  try{
+    let result;
+    if(method===3){
+      const m=raw.match(/^(\d+)\s*:\s*(\d+)$/);
+      if(!m)throw new Error('方式③は「n:値」形式で入力してください（n=文字数）。例）2:1234');
+      result=decodePairing(BigInt(m[2]),parseInt(m[1],10));
+    }else{
+      if(!/^\d+$/.test(raw))throw new Error('半角数字のみで入力してください');
+      const bi=BigInt(raw);
+      result = method===1 ? decodePrime(bi) : decodeConcat(bi);
+    }
+    out.textContent = result===''? '（空文字列）' : result;
+    out.classList.remove('empty');
+  }catch(err){
+    out.textContent='—'; out.classList.add('empty');
+    showWarn(w,'error',err.message);
+  }
+}
+
+/* ===================== コピー ===================== */
+async function copyText(text,btn,labelDone,labelBack){
+  const ok=async()=>{ try{ await navigator.clipboard.writeText(text); return true; }
+    catch(e){ try{ const ta=document.createElement('textarea'); ta.value=text;
+      ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta);
+      ta.select(); const r=document.execCommand('copy'); document.body.removeChild(ta); return r; }
+      catch(_){ return false; } } };
+  if(await ok()){ const t=btn.textContent; btn.textContent=labelDone; btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent=labelBack||t; btn.classList.remove('copied'); },1400); }
+}
+function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ===================== 配線 ===================== */
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMethod(+b.dataset.m)));
+$('tabEnc').addEventListener('click',()=>setTab('enc'));
+$('tabDec').addEventListener('click',()=>setTab('dec'));
+$('encIn').addEventListener('input',debounce(runEncode,300));
+$('decIn').addEventListener('input',debounce(runDecode,300));
+$('copyBtn').addEventListener('click',e=>copyText(lastEncoded,e.currentTarget,'コピー済み','結果をコピー'));
+$('copyDec').addEventListener('click',e=>copyText(e.currentTarget.dataset.val||'',e.currentTarget,'コピー済み','③デコード文字列をコピー'));
+$('copyDecOut').addEventListener('click',e=>copyText($('decOut').textContent,e.currentTarget,'コピー済み','文字列をコピー'));
+
+setTab('enc'); setMethod(1);
+$('encIn').value='高坂麗奈'; runEncode();
+
+/* ===================== PWA: Service Worker + インストール ===================== */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
+}
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; $('installBtn').classList.remove('hidden'); });
+$('installBtn').addEventListener('click',async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null;
+  $('installBtn').classList.add('hidden');
+});
+window.addEventListener('appinstalled',()=>$('installBtn').classList.add('hidden'));
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "ゲーデル数化 · Gödel Numbering",
+  "short_name": "ゲーデル数化",
+  "description": "文字列を3方式（素数指数法・連結法・カントール対関数）でゲーデル数へ符号化・逆変換する計算ツール。",
+  "lang": "ja",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0e1119",
+  "theme_color": "#0e1119",
+  "categories": ["education", "utilities", "productivity"],
+  "icons": [
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
