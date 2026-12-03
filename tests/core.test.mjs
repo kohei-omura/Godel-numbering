@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { core as C } from './load-core.mjs';
+
+const SAMPLES = ['A', 'AB', '高坂麗奈', '😀', 'a b\n\tc', 'ゲーデル😀Ω', '\u0000'];
+
+test('3方式すべてで往復一致する', () => {
+  for (const s of SAMPLES) {
+    assert.equal(C.decodePrime(C.encodePrime(s).value), s, `prime: ${s}`);
+    assert.equal(C.decodeConcat(C.encodeConcat(s).value), s, `concat: ${s}`);
+    const r = C.encodePairing(s);
+    assert.equal(C.decodePairing(r.value, r.n), s, `pairing: ${s}`);
+  }
+});
+
+test('既知の値', () => {
+  assert.equal(C.encodeConcat('AB').value, 1000066000067n);
+  assert.equal(C.encodePrime('AB').value, 2n ** 66n * 3n ** 67n);
+  assert.equal(C.approx('995'), '約 1.0 × 10^3');
+  assert.equal(C.isqrt(10n ** 40n + 5n), 10n ** 20n);
+});
+
+test('範囲外の符号値は日本語のエラーになる（Invalid code point を出さない）', () => {
+  const bad = [
+    () => C.decodeConcat(1000000n),            // 符号値 0
+    () => C.decodePrime(2n ** 2000000n),       // 符号値 > U+10FFFF+1
+    () => C.decodePairing(0n, 1),
+  ];
+  for (const f of bad) {
+    assert.throws(f, (e) => !/Invalid code point/.test(e.message) && /符号値/.test(e.message));
+  }
+});
+
+test('方式③: 不正な n でも長時間ループしない', () => {
+  const t = performance.now();
+  assert.throws(() => C.decodePairing(5n, 200000));
+  assert.throws(() => C.decodePairing(123456789n, 100000000));
+  assert.ok(performance.now() - t < 100, 'should fail fast');
+});
+
+test('方式①の桁数推定は実際の桁数と±1以内', () => {
+  for (const s of ['AB', '高坂麗奈', 'x'.repeat(40), '😀😀😀']) {
+    const real = C.digitsOf(C.encodePrime(s).value);
+    const est = C.estimatePrimeDigits(s);
+    assert.ok(Math.abs(real - est) <= 1, `${s}: real ${real} est ${est}`);
+  }
+});
+
+test('方式①は上限桁数を超える入力を計算せずに拒否する', () => {
+  const t = performance.now();
+  assert.throws(() => C.encodePrime('あ'.repeat(200)), /桁/);
+  assert.ok(performance.now() - t < 200, 'should reject without computing');
+  assert.ok(C.estimatePrimeDigits('あ'.repeat(200)) > C.PRIME_MAX_DIGITS);
+});
+
+test('数値入力の正規化（全角・空白・改行・カンマ）', () => {
+  assert.equal(C.normalizeIntInput(' １０００,０６６ 000\n067 '), '1000066000067');
+  assert.equal(C.normalizeIntInput('２：１２３４'), '2:1234');
+  assert.equal(C.normalizeIntInput('1_000_066'), '1000066');
+});

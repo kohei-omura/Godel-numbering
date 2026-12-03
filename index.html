@@ -44,6 +44,7 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0}
+  html{background:var(--bg);min-height:100%}
   body{
     background:
       radial-gradient(1200px 600px at 80% -10%, rgba(224,176,100,.06), transparent 60%),
@@ -52,6 +53,8 @@
     color:var(--text); font-family:var(--sans); line-height:1.55;
     padding:max(16px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
     -webkit-text-size-adjust:100%;
+    min-height:100vh;min-height:100dvh;background-repeat:no-repeat;
+    font-variant-numeric:tabular-nums;
   }
   .wrap{max-width:680px;margin:0 auto}
 
@@ -65,6 +68,7 @@
   .tabs{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
   .tab{flex:1;min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--muted);
        font-family:var(--sans);font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
+  .tab:focus-visible,.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent,var(--gold));outline-offset:2px}
   .tab[aria-selected="true"]{background:var(--surface2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
 
   /* 方式セグメント */
@@ -110,11 +114,22 @@
   .meta .k{color:var(--muted)}
   .approx{font-family:var(--mono);color:var(--gold)}
 
-  .row{display:flex;gap:8px;margin-top:12px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);
     background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
   .btn:active{transform:translateY(1px)}
   .btn.copied{border-color:var(--gold);color:var(--gold)}
+  .btn.ghost{background:transparent;color:var(--accent,var(--gold));border-color:color-mix(in srgb,var(--accent,var(--gold)) 45%,transparent)}
+  .btn:disabled{opacity:.45;cursor:default;transform:none}
+  @media (hover:hover){
+    .tab:not([aria-selected="true"]):hover{color:var(--text)}
+    .seg button[aria-pressed="false"]:hover{color:var(--text);border-color:var(--faint)}
+    .btn:not(:disabled):hover{border-color:var(--faint)}
+    .btn.ghost:not(:disabled):hover{background:color-mix(in srgb,var(--accent,var(--gold)) 10%,transparent)}
+  }
+  .badge{margin-left:auto;font-family:var(--sans);font-size:11.5px;font-weight:600;letter-spacing:.02em;color:#8fdca0;
+    background:rgba(120,210,140,.10);border:1px solid rgba(120,210,140,.35);border-radius:999px;padding:2px 9px;white-space:nowrap}
+  .fld-sub{display:block;color:var(--faint);font-size:11px;margin-top:2px;letter-spacing:.02em}
 
   /* 比較バー */
   .bars{display:flex;flex-direction:column;gap:11px}
@@ -153,9 +168,9 @@
     <p class="lede">文字列を一意な自然数へ符号化する3方式を、逆変換つきで。</p>
   </header>
 
-  <div class="tabs" role="tablist">
-    <button class="tab" id="tabEnc" role="tab" aria-selected="true">エンコード</button>
-    <button class="tab" id="tabDec" role="tab" aria-selected="false">デコード</button>
+  <div class="tabs" role="tablist" aria-label="モード">
+    <button class="tab" id="tabEnc" role="tab" aria-selected="true" aria-controls="encPanel">エンコード</button>
+    <button class="tab" id="tabDec" role="tab" aria-selected="false" aria-controls="decPanel">デコード</button>
   </div>
 
   <div class="seg" role="group" aria-label="符号化方式">
@@ -166,10 +181,10 @@
   <div class="explain" id="explain"></div>
 
   <!-- ============ エンコード ============ -->
-  <section id="encPanel">
+  <section id="encPanel" role="tabpanel" aria-labelledby="tabEnc">
     <label class="fld" for="encIn">入力テキスト（日本語・絵文字・改行・空白すべて可）</label>
     <textarea id="encIn" placeholder="例）高坂麗奈  /  AB  /  😀" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-    <div class="warn" id="encWarn"></div>
+    <div class="warn" id="encWarn" role="status" aria-live="polite"></div>
 
     <div class="card hidden" id="cardFactor">
       <h2><span class="dot" style="background:var(--gold)"></span>素因数分解（方式①）</h2>
@@ -186,6 +201,7 @@
       <div class="row">
         <button class="btn" id="copyBtn">結果をコピー</button>
         <button class="btn hidden" id="copyDec">③デコード文字列をコピー</button>
+        <button class="btn ghost" id="verifyBtn">デコードで検証 →</button>
       </div>
     </div>
 
@@ -208,13 +224,13 @@
   </section>
 
   <!-- ============ デコード ============ -->
-  <section id="decPanel" class="hidden">
-    <label class="fld" for="decIn">符号（整数）を入力 <span id="decFmt"></span></label>
+  <section id="decPanel" class="hidden" role="tabpanel" aria-labelledby="tabDec">
+    <label class="fld" for="decIn">符号（整数）を入力 <span id="decFmt"></span><span class="fld-sub">全角数字・空白・改行・カンマは自動で除去</span></label>
     <textarea id="decIn" placeholder="例）1000066000067" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="text"></textarea>
-    <div class="warn" id="decWarn"></div>
+    <div class="warn" id="decWarn" role="status" aria-live="polite"></div>
     <div class="card">
-      <h2><span class="dot" id="decDot"></span>復元された文字列</h2>
-      <div class="out empty" id="decOut">—</div>
+      <h2><span class="dot" id="decDot"></span>復元された文字列<span class="badge hidden" id="matchBadge">✓ エンコード入力と一致</span></h2>
+      <div class="out empty" id="decOut" aria-live="polite">—</div>
       <div class="row"><button class="btn" id="copyDecOut">文字列をコピー</button></div>
     </div>
   </section>
@@ -228,12 +244,24 @@
 <script>
 "use strict";
 /* ===================== 符号化コア（Node検証済ロジックを内包） ===================== */
+/* @core-begin — tests/core.test.mjs がこの範囲を読み込んで検証する */
 const WIDTH = 6;                    // 方式②の固定桁
 const PAIR_MAX = 18;               // 方式③の実用上限（桁数がほぼ二重指数で増大）
 const WARN1 = 30, WARN3 = 15;      // 巨大化警告のしきい値
+const PRIME_MAX_DIGITS = 1000000;  // 方式①の計算上限（推定桁数）。超えると画面が固まるため計算しない
+const SYM_MAX = 0x110000n;         // 符号値の最大（U+10FFFF + 1）
 
 const symbols = str => Array.from(str).map(ch => BigInt(ch.codePointAt(0)) + 1n);
-const fromSymbols = vals => vals.map(v => String.fromCodePoint(Number(v - 1n))).join('');
+const fromSymbols = vals => vals.map(v => {
+  if(v < 1n || v > SYM_MAX) throw new Error(`符号値 ${v} は文字に対応しません（有効範囲は 1〜${SYM_MAX}）`);
+  return String.fromCodePoint(Number(v - 1n));
+}).join('');
+
+/* 数値入力の正規化: 全角数字・全角コロン → 半角、空白・改行・カンマ・アンダースコアを除去 */
+function normalizeIntInput(raw){
+  return raw.replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+            .replace(/[\s,，_]/g, '');
+}
 
 function makePrimeGen(){
   const primes=[2n]; let cand=3n;
@@ -242,7 +270,12 @@ function makePrimeGen(){
       if(ok)primes.push(cand); cand+=2n; } return primes[i]; };
 }
 // 方式①
-function encodePrime(str){ const gs=symbols(str),gen=makePrimeGen(); let n=1n; const f=[];
+/* 桁数の推定: log10(G) = Σ g_i·log10(p_i)（BigInt を作らずに計算、誤差は±1桁） */
+function estimatePrimeDigits(str){ const gs=symbols(str),gen=makePrimeGen(); let L=0;
+  gs.forEach((g,i)=>{ L+=Number(g)*Math.log10(Number(gen(i))); }); return gs.length?Math.floor(L)+1:1; }
+function encodePrime(str){ const est=estimatePrimeDigits(str);
+  if(est>PRIME_MAX_DIGITS)throw new Error(`方式①の結果は約${est.toLocaleString('ja-JP')}桁になり、計算上限（${PRIME_MAX_DIGITS.toLocaleString('ja-JP')}桁）を超えます。文字数を減らすか、②連結法をご利用ください。`);
+  const gs=symbols(str),gen=makePrimeGen(); let n=1n; const f=[];
   gs.forEach((g,i)=>{ const p=gen(i); n*=p**g; f.push([p,g]); }); return {value:n,factors:f}; }
 function pval(n,p){ if(n%p!==0n)return{e:0n,n}; const P=[p];
   while(true){ const sq=P[P.length-1]**2n; if(n%sq===0n)P.push(sq); else break; }
@@ -273,7 +306,10 @@ function encodePairing(str){ const gs=symbols(str); if(gs.length===0)return{valu
   let a=gs[0]; for(let i=1;i<gs.length;i++)a=cpair(a,gs[i]); return {value:a,n:gs.length}; }
 function decodePairing(n,count){ if(count<=0)throw new Error('文字数 n が不正です');
   if(count===1)return fromSymbols([n]); let z=n; const gs=[];
-  for(let i=count;i>=2;i--){ const [x,y]=cunpair(z); gs.push(y); z=x; }
+  for(let i=count;i>=2;i--){ const [x,y]=cunpair(z);
+    // 各符号値・途中値は必ず1以上。0が出たら n と値が合っていない（無駄なループを打ち切る）
+    if(x<1n||y<1n)throw new Error(`符号値が0になりました。文字数 n=${count} と値が対応していません`);
+    gs.push(y); z=x; }
   gs.push(z); gs.reverse(); return fromSymbols(gs); }
 
 /* ===================== 概数・桁数 ===================== */
@@ -285,6 +321,7 @@ function approx(nStr){
   let e=exp,m; if(hn>=100){ m='1.0'; e=exp+1; } else { const h=hn.toString().padStart(2,'0'); m=h[0]+'.'+h[1]; }
   return `約 ${m} × 10^${e}`;
 }
+/* @core-end */
 
 /* ===================== UI 状態 ===================== */
 const EXPL = {
@@ -314,6 +351,7 @@ function setTab(t){
   tab=t;
   $('tabEnc').setAttribute('aria-selected',t==='enc');
   $('tabDec').setAttribute('aria-selected',t==='dec');
+  $('tabEnc').tabIndex = t==='enc'?0:-1; $('tabDec').tabIndex = t==='dec'?0:-1;
   $('encPanel').classList.toggle('hidden',t!=='enc');
   $('decPanel').classList.toggle('hidden',t!=='dec');
 }
@@ -352,21 +390,27 @@ function renderMap(str){
   if(chars.length>cap){ const tr=document.createElement('tr');
     tr.innerHTML=`<td colspan="4" class="mono" style="color:var(--faint)">… 他 ${chars.length-cap} 文字</td>`; body.appendChild(tr); }
 }
-function renderCompare(str){
+const CMP_EXACT_MAX = 150000;  // 比較バーで①を厳密計算する上限（超えたら推定値で表示）
+function renderCompare(str,known={}){
   const n=Array.from(str).length; const rows=[];
-  try{ rows.push(['① 素数指数法','var(--gold)',digitsOf(encodePrime(str).value)]); }
-  catch(e){ rows.push(['① 素数指数法','var(--gold)',null]); }
-  try{ rows.push(['② 連結法','var(--cyan)',digitsOf(encodeConcat(str).value)]); }
+  // known[m] = 選択中の方式で計算済みの桁数（二重計算しない）
+  if(known[1]!=null) rows.push(['① 素数指数法','var(--gold)',known[1]]);
+  else { const est=estimatePrimeDigits(str);
+    if(est>CMP_EXACT_MAX) rows.push(['① 素数指数法','var(--gold)',est,null,true]);
+    else rows.push(['① 素数指数法','var(--gold)',digitsOf(encodePrime(str).value)]); }
+  if(known[2]!=null) rows.push(['② 連結法','var(--cyan)',known[2]]);
+  else try{ rows.push(['② 連結法','var(--cyan)',digitsOf(encodeConcat(str).value)]); }
   catch(e){ rows.push(['② 連結法','var(--cyan)',null]); }
-  if(n<=PAIR_MAX){ rows.push(['③ 対関数','var(--violet)',digitsOf(encodePairing(str).value)]); }
+  if(known[3]!=null) rows.push(['③ 対関数','var(--violet)',known[3]]);
+  else if(n<=PAIR_MAX){ rows.push(['③ 対関数','var(--violet)',digitsOf(encodePairing(str).value)]); }
   else rows.push(['③ 対関数','var(--violet)',null,`${PAIR_MAX}文字超で省略`]);
   const maxLog=Math.max(...rows.map(r=>r[2]?Math.log10(r[2]+1):0),0.001);
   const el=$('bars'); el.innerHTML='';
-  rows.forEach(([name,color,dg,note])=>{
+  rows.forEach(([name,color,dg,note,est])=>{
     const w= dg? Math.max(3,(Math.log10(dg+1)/maxLog)*100) : 0;
     const div=document.createElement('div'); div.className='bar-row';
     div.innerHTML=`<div class="top"><span class="name" style="color:${color}">${name}</span>`+
-      `<span class="val">${dg!=null?dg.toLocaleString('ja-JP')+' 桁':(note||'非対応')}</span></div>`+
+      `<span class="val">${dg!=null?(est?'約 ':'')+dg.toLocaleString('ja-JP')+' 桁'+(est?'（推定）':''):(note||'非対応')}</span></div>`+
       `<div class="track"><div class="fill" style="width:${w}%;background:${color}"></div></div>`;
     el.appendChild(div);
   });
@@ -410,33 +454,39 @@ function runEncode(){
     if(method===3){ $('copyDec').classList.remove('hidden'); $('copyDec').dataset.val=decStr; }
 
     // 比較・対応表
-    $('cardCmp').classList.remove('hidden'); renderCompare(str);
+    $('cardCmp').classList.remove('hidden'); renderCompare(str,{[method]:lastEncoded.length});
     $('cardMap').classList.remove('hidden'); renderMap(str);
   }catch(err){
-    cards.forEach(c=>$(c).classList.add('hidden'));
+    cards.forEach(c=>$(c).classList.add('hidden')); lastEncoded='';
     showWarn(w,'error',err.message);
+    try{ renderCompare(str); $('cardCmp').classList.remove('hidden'); }catch(_){}
   }
 }
 
 /* ===================== デコード描画 ===================== */
+let lastDecoded=null;
 function runDecode(){
-  const raw=$('decIn').value.trim();
-  const w=$('decWarn'), out=$('decOut');
-  hideWarn(w);
+  const raw=normalizeIntInput($('decIn').value);
+  const w=$('decWarn'), out=$('decOut'), badge=$('matchBadge');
+  hideWarn(w); lastDecoded=null; badge.classList.add('hidden');
+  $('copyDecOut').disabled=true;
   if(raw===''){ out.textContent='—'; out.classList.add('empty'); return; }
   try{
     let result;
     if(method===3){
-      const m=raw.match(/^(\d+)\s*:\s*(\d+)$/);
+      const m=raw.match(/^(\d+):(\d+)$/);
       if(!m)throw new Error('方式③は「n:値」形式で入力してください（n=文字数）。例）2:1234');
       result=decodePairing(BigInt(m[2]),parseInt(m[1],10));
     }else{
-      if(!/^\d+$/.test(raw))throw new Error('半角数字のみで入力してください');
+      if(!/^\d+$/.test(raw))throw new Error(raw.includes(':')?'「n:値」形式は方式③用です。方式③を選んでください':'数字以外の文字が含まれています');
       const bi=BigInt(raw);
       result = method===1 ? decodePrime(bi) : decodeConcat(bi);
     }
     out.textContent = result===''? '（空文字列）' : result;
     out.classList.remove('empty');
+    lastDecoded=result; $('copyDecOut').disabled=false;
+    // 往復検証: エンコード欄の入力と完全一致したら表示
+    if(result!=='' && result===$('encIn').value) badge.classList.remove('hidden');
   }catch(err){
     out.textContent='—'; out.classList.add('empty');
     showWarn(w,'error',err.message);
@@ -459,11 +509,22 @@ function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMethod(+b.dataset.m)));
 $('tabEnc').addEventListener('click',()=>setTab('enc'));
 $('tabDec').addEventListener('click',()=>setTab('dec'));
+// タブの矢印キー操作（WAI-ARIA tabs）
+document.querySelector('.tabs').addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  const next = tab==='enc'?'dec':'enc'; setTab(next); $(next==='enc'?'tabEnc':'tabDec').focus(); e.preventDefault();
+});
 $('encIn').addEventListener('input',debounce(runEncode,300));
 $('decIn').addEventListener('input',debounce(runDecode,300));
 $('copyBtn').addEventListener('click',e=>copyText(lastEncoded,e.currentTarget,'コピー済み','結果をコピー'));
 $('copyDec').addEventListener('click',e=>copyText(e.currentTarget.dataset.val||'',e.currentTarget,'コピー済み','③デコード文字列をコピー'));
-$('copyDecOut').addEventListener('click',e=>copyText($('decOut').textContent,e.currentTarget,'コピー済み','文字列をコピー'));
+$('copyDecOut').addEventListener('click',e=>{ if(lastDecoded!=null) copyText(lastDecoded,e.currentTarget,'コピー済み','文字列をコピー'); });
+// エンコード結果をデコード欄へ送り、往復で元に戻ることをその場で確かめる
+$('verifyBtn').addEventListener('click',()=>{
+  if(!lastEncoded)return;
+  $('decIn').value = method===3 ? $('copyDec').dataset.val : lastEncoded;
+  setTab('dec'); runDecode();
+});
 
 setTab('enc'); setMethod(1);
 $('encIn').value='高坂麗奈'; runEncode();
