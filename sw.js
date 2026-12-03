@@ -1,5 +1,5 @@
 /* ゲーデル数化アプリ Service Worker — 完全オフライン動作（外部依存ゼロ） */
-const CACHE = 'godel-v1';
+const CACHE = 'godel-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -18,20 +18,20 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;
-  e.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => {
-          // オフラインかつ未キャッシュのナビゲーションは index.html を返す
-          if (req.mode === 'navigate') return caches.match('./index.html');
-        });
-    })
-  );
+  if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
+  const save = (res) => {
+    // 正常なレスポンスだけ保存（404・エラーをキャッシュしない）
+    if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  };
+  if (req.mode === 'navigate') {
+    // ページ本体はネット優先 → 更新がすぐ届く。オフライン時はキャッシュ
+    e.respondWith(
+      fetch(req).then(save)
+        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+    );
+    return;
+  }
+  // その他（アイコン・manifest）はキャッシュ優先
+  e.respondWith(caches.match(req).then((cached) => cached || fetch(req).then(save)));
 });
