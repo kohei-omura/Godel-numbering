@@ -1,5 +1,5 @@
 /* ゲーデル数化アプリ Service Worker — 完全オフライン動作（外部依存ゼロ） */
-const CACHE = 'godel-v2';
+const CACHE = 'godel-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.png'];
 
 self.addEventListener('install', (e) => {

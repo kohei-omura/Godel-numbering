@@ -20,7 +20,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0e1119">
+<meta name="theme-color" content="#0b0e15">
 <meta name="description" content="文字列を3方式でゲーデル数へ符号化・逆変換する計算ツール。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon.png">
@@ -31,142 +31,247 @@
 <meta name="apple-mobile-web-app-title" content="ゲーデル数化">
 <title>ゲーデル数化 · Gödel Numbering</title>
 <style>
+  /* ====== Design: 数学者のノート × 設計図 — 幾何学・方眼・素数の渦巻き ====== */
   :root{
-    --bg:#0e1119; --surface:#171b26; --surface2:#1e2431; --line:#2b3242;
-    --text:#e7eaf2; --muted:#8b93a7; --faint:#5b6379;
+    --bg:#0b0e15; --surface:rgba(19,23,34,.78); --surface-solid:#131722; --surface2:#1b2130;
+    --line:#252c3c; --line-hi:#38415a;
+    --text:#e9ecf4; --muted:#8e97ac; --faint:#5d667c;
     --gold:#e0b064;   /* 方式① 素数指数 */
     --cyan:#56c4d0;   /* 方式② 連結     */
     --violet:#ab8ff0; /* 方式③ 対関数   */
-    --danger:#e5806f;
-    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Hiragino Mincho ProN",serif;
+    --ok:#8fdca0; --danger:#e5806f;
+    --grid-minor:rgba(150,172,214,.035); --grid-major:rgba(150,172,214,.07);
+    --tri:linear-gradient(90deg,var(--gold),var(--cyan) 50%,var(--violet));
+    --radius:12px;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Hiragino Mincho ProN","Yu Mincho",serif;
     --sans:-apple-system,system-ui,"Helvetica Neue","Hiragino Sans",sans-serif;
     --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0}
-  html{background:var(--bg);min-height:100%}
+  /* 背景は html に置く（body に置くと z-index:-1 の方眼・素数の渦が隠れる） */
+  html{min-height:100%;background:
+      radial-gradient(1100px 620px at 85% -8%, rgba(224,176,100,.075), transparent 60%),
+      radial-gradient(900px 560px at -12% 18%, rgba(171,143,240,.07), transparent 58%),
+      var(--bg) no-repeat}
   body{
-    background:
-      radial-gradient(1200px 600px at 80% -10%, rgba(224,176,100,.06), transparent 60%),
-      radial-gradient(900px 500px at -10% 10%, rgba(171,143,240,.06), transparent 55%),
-      var(--bg);
+    background:transparent;
     color:var(--text); font-family:var(--sans); line-height:1.55;
-    padding:max(16px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
+    padding:max(18px,env(safe-area-inset-top)) 16px calc(44px + env(safe-area-inset-bottom));
     -webkit-text-size-adjust:100%;
-    min-height:100vh;min-height:100dvh;background-repeat:no-repeat;
+    min-height:100vh;min-height:100dvh;
     font-variant-numeric:tabular-nums;
   }
-  .wrap{max-width:680px;margin:0 auto}
+  /* 方眼（製図用紙）— 中心から外へ薄れる */
+  body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+    background:
+      linear-gradient(var(--grid-major) 1px,transparent 1px) 0 0/96px 96px,
+      linear-gradient(90deg,var(--grid-major) 1px,transparent 1px) 0 0/96px 96px,
+      linear-gradient(var(--grid-minor) 1px,transparent 1px) 0 0/24px 24px,
+      linear-gradient(90deg,var(--grid-minor) 1px,transparent 1px) 0 0/24px 24px;
+    -webkit-mask-image:radial-gradient(ellipse 90% 75% at 50% 30%,#000 30%,transparent 85%);
+            mask-image:radial-gradient(ellipse 90% 75% at 50% 30%,#000 30%,transparent 85%)}
+  #ulam{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+  .wrap{max-width:700px;margin:0 auto;position:relative}
 
-  header{padding:14px 4px 20px;border-bottom:1px solid var(--line);margin-bottom:18px}
-  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);opacity:.85}
-  h1{font-family:var(--serif);font-weight:600;font-size:30px;line-height:1.1;margin:8px 0 4px;letter-spacing:.01em}
-  h1 .en{color:var(--muted);font-style:italic;font-size:19px;font-weight:400}
+  /* ===== Header ===== */
+  header{position:relative;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:12px 2px 22px;margin-bottom:14px}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:7px;
+    background:
+      repeating-linear-gradient(90deg,var(--line-hi) 0 1px,transparent 1px 24px) bottom/100% 5px no-repeat,
+      var(--tri) bottom/100% 1px no-repeat;
+    opacity:.85}
+  .emblem{width:68px;height:68px;flex:none;overflow:visible}
+  .emblem *{fill:none;stroke-width:1;vector-effect:non-scaling-stroke}
+  .emblem .e-ring{stroke:var(--faint);stroke-dasharray:1 4.236;transform-origin:center;animation:spin 90s linear infinite}
+  .emblem .e-c{stroke:var(--line-hi)}
+  .emblem .e-tri{stroke:var(--gold)}
+  .emblem .e-sq{stroke:var(--violet);opacity:.75}
+  .emblem .e-in{stroke:var(--cyan)}
+  .emblem .e-ax{stroke:var(--faint);stroke-dasharray:2 3}
+  .emblem .e-pt{fill:var(--text);stroke:none}
+  .emblem .e-spiral{stroke:var(--gold);stroke-width:1.2;opacity:.9}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);opacity:.9}
+  h1{font-family:var(--serif);font-weight:600;font-size:31px;line-height:1.08;margin:6px 0 4px;letter-spacing:.01em}
+  h1 .en{color:var(--muted);font-style:italic;font-size:19px;font-weight:400;white-space:nowrap}
   .lede{color:var(--muted);font-size:13px;margin:0}
+  .sig{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin:6px 0 0;letter-spacing:.04em}
+  .sig b{color:var(--text);font-weight:500}
 
-  /* タブ */
-  .tabs{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
-  .tab{flex:1;min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--muted);
-       font-family:var(--sans);font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
+  /* ===== 定理カード（押すと次のアイデア） ===== */
+  .lemma{all:unset;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;width:100%;
+    cursor:pointer;margin:0 0 16px;padding:10px 12px;border-radius:var(--radius);border:1px dashed var(--line-hi);
+    background:rgba(19,23,34,.45);font-size:12.5px;color:var(--muted);line-height:1.6;min-height:44px}
+  .lemma .lk{font-family:var(--serif);font-style:italic;font-weight:600;color:var(--gold);white-space:nowrap;font-size:13.5px}
+  .lemma .lt{transition:opacity .35s ease,transform .35s ease}
+  .lemma .lt.fade{opacity:0;transform:translateY(3px)}
+  .lemma .lnext{font-family:var(--mono);font-size:11px;color:var(--faint);white-space:nowrap}
+  .lemma:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+  /* ===== タブ ===== */
+  .tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:4px;margin-bottom:12px;
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .tab{position:relative;flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--muted);
+       font-family:var(--sans);font-size:15px;font-weight:600;letter-spacing:.04em;cursor:pointer;transition:.2s}
+  .tab::after{content:"";position:absolute;left:28%;right:28%;bottom:5px;height:1px;background:var(--accent,var(--gold));
+    transform:scaleX(0);transition:transform .25s ease}
+  .tab[aria-selected="true"]{background:var(--surface2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-hi)}
+  .tab[aria-selected="true"]::after{transform:scaleX(1)}
   .tab:focus-visible,.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent,var(--gold));outline-offset:2px}
-  .tab[aria-selected="true"]{background:var(--surface2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
 
-  /* 方式セグメント */
-  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
-  .seg button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);
-    color:var(--muted);font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:.15s;line-height:1.1}
-  .seg button .no{font-family:var(--mono);font-size:15px}
-  .seg button[data-m="1"][aria-pressed="true"]{border-color:var(--gold);   color:var(--gold);   background:rgba(224,176,100,.10)}
-  .seg button[data-m="2"][aria-pressed="true"]{border-color:var(--cyan);   color:var(--cyan);   background:rgba(86,196,208,.10)}
-  .seg button[data-m="3"][aria-pressed="true"]{border-color:var(--violet); color:var(--violet); background:rgba(171,143,240,.10)}
+  /* ===== 方式セグメント ===== */
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .seg button{--c:var(--muted);position:relative;min-height:66px;padding:8px 4px;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--surface);color:var(--muted);font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:.2s;line-height:1.15;
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .seg button[data-m="1"]{--c:var(--gold)} .seg button[data-m="2"]{--c:var(--cyan)} .seg button[data-m="3"]{--c:var(--violet)}
+  .seg button .no{font-family:var(--mono);font-size:13px;opacity:.8}
+  .seg button .sym{font-family:var(--serif);font-style:italic;font-weight:400;font-size:13px;color:var(--faint);letter-spacing:.02em;transition:.2s}
+  .seg button .sym sub,.seg button .sym sup{font-size:.7em}
+  .seg button[aria-pressed="true"]{border-color:var(--c);color:var(--c);
+    background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,transparent),color-mix(in srgb,var(--c) 4%,transparent));
+    box-shadow:0 10px 28px -16px var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+  .seg button[aria-pressed="true"] .sym{color:color-mix(in srgb,var(--c) 75%,var(--text))}
 
-  .explain{font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);
-    border-left:3px solid var(--accent,var(--line));border-radius:8px;padding:9px 12px;margin-bottom:16px;font-family:var(--mono)}
+  /* 定義（Def.） */
+  .explain{position:relative;font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);
+    border-left:2px solid var(--accent,var(--line));border-radius:var(--radius);padding:10px 12px 10px 14px;margin-bottom:18px;font-family:var(--mono);line-height:1.65;
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .explain::before{content:"Def.";font-family:var(--serif);font-style:italic;font-weight:600;font-size:13.5px;color:var(--accent,var(--gold));margin-right:8px}
 
-  label.fld{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em;margin:0 2px 6px}
-  textarea{width:100%;min-height:84px;resize:vertical;background:var(--surface);color:var(--text);
-    border:1px solid var(--line);border-radius:12px;padding:13px;font-family:var(--mono);font-size:16px;line-height:1.5}
-  textarea:focus{outline:2px solid var(--accent,var(--gold));outline-offset:1px;border-color:transparent}
+  label.fld{display:block;font-size:12px;color:var(--muted);letter-spacing:.05em;margin:0 2px 7px}
+  label.fld::before{content:"∈ ";font-family:var(--serif);color:var(--accent,var(--gold))}
+  textarea{width:100%;min-height:88px;resize:vertical;background:var(--surface);color:var(--text);
+    border:1px solid var(--line);border-radius:var(--radius);padding:13px 14px;font-family:var(--mono);font-size:16px;line-height:1.5;
+    transition:border-color .2s,box-shadow .2s;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  textarea::placeholder{color:var(--faint)}
+  textarea:focus{outline:none;border-color:var(--accent,var(--gold));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--gold)) 18%,transparent)}
 
-  .warn{margin:10px 0 0;padding:9px 12px;border-radius:8px;font-size:12.5px;display:none}
+  .warn{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-size:12.5px;display:none}
   .warn.show{display:block}
   .warn.caution{background:rgba(224,176,100,.10);border:1px solid rgba(224,176,100,.35);color:#f0cf9a}
   .warn.error{background:rgba(229,128,111,.10);border:1px solid rgba(229,128,111,.4);color:#f2ab9e}
 
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px;margin-top:16px}
-  .card h2{margin:0 0 10px;font-family:var(--serif);font-weight:600;font-size:15px;letter-spacing:.02em;
-    display:flex;align-items:center;gap:8px;color:var(--text)}
-  .card h2 .dot{width:8px;height:8px;border-radius:50%;flex:none}
-  .hint{font-size:11.5px;color:var(--faint);margin:2px 0 0}
+  /* ===== カード（製図の角マーク付き） ===== */
+  .card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:16px;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 18px 40px -28px rgba(0,0,0,.8)}
+  .card::before,.card::after{content:"";position:absolute;width:12px;height:12px;pointer-events:none;
+    border-color:color-mix(in srgb,var(--accent,var(--gold)) 70%,transparent);border-style:solid;border-width:0}
+  .card::before{top:-1px;left:-1px;border-top-width:1px;border-left-width:1px;border-top-left-radius:var(--radius)}
+  .card::after{bottom:-1px;right:-1px;border-bottom-width:1px;border-right-width:1px;border-bottom-right-radius:var(--radius)}
+  .card h2{margin:0 0 12px;font-family:var(--serif);font-weight:600;font-size:15.5px;letter-spacing:.02em;
+    display:flex;align-items:center;gap:9px;color:var(--text)}
+  .card h2 .sec{font-family:var(--mono);font-weight:400;font-size:11px;color:var(--faint);letter-spacing:.06em}
+  .card h2 .dot{width:7px;height:7px;border-radius:1px;flex:none;transform:rotate(45deg)}
+  .hint{font-size:11.5px;color:var(--faint);margin:-4px 0 10px}
 
   /* 素因数分解 */
-  .factor{font-family:var(--mono);font-size:17px;word-break:break-all;line-height:2}
+  .factor{font-family:var(--serif);font-size:20px;word-break:break-all;line-height:2.1}
   .factor .term{display:inline-block;margin-right:2px}
-  .factor sup{font-size:.62em}
-  .factor .times{color:var(--faint);margin:0 4px}
+  .factor sup{font-family:var(--mono);font-size:.58em;color:var(--gold);margin-left:1px}
+  .factor .times{color:var(--faint);margin:0 5px;font-family:var(--sans)}
 
-  /* 10進 */
-  .num{font-family:var(--mono);font-size:14px;word-break:break-all;background:var(--bg);
-    border:1px solid var(--line);border-radius:10px;padding:12px;max-height:230px;overflow:auto;line-height:1.65}
-  .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:11px;font-size:13px}
+  /* 10進（方眼の上に数字） */
+  .num{font-family:var(--mono);font-size:14px;word-break:break-all;
+    background:linear-gradient(var(--grid-minor) 1px,transparent 1px) 0 0/100% 23.1px,rgba(8,10,16,.75);
+    border:1px solid var(--line);border-radius:10px;padding:12px 13px;max-height:240px;overflow:auto;line-height:1.65;color:#d8dcea}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-size:13px}
   .meta b{font-family:var(--mono);color:var(--text)}
   .meta .k{color:var(--muted)}
-  .approx{font-family:var(--mono);color:var(--gold)}
+  .approx{font-family:var(--mono);color:var(--accent,var(--gold))!important}
 
-  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-  .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);
-    background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line-hi);
+    background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:14px;font-weight:600;letter-spacing:.02em;cursor:pointer;transition:.18s}
   .btn:active{transform:translateY(1px)}
-  .btn.copied{border-color:var(--gold);color:var(--gold)}
-  .btn.ghost{background:transparent;color:var(--accent,var(--gold));border-color:color-mix(in srgb,var(--accent,var(--gold)) 45%,transparent)}
-  .btn:disabled{opacity:.45;cursor:default;transform:none}
+  .btn.copied{border-color:var(--ok);color:var(--ok)}
+  .btn.ghost{background:transparent;color:var(--accent,var(--gold));border-color:color-mix(in srgb,var(--accent,var(--gold)) 50%,transparent)}
+  .btn:disabled{opacity:.42;cursor:default;transform:none}
   @media (hover:hover){
-    .tab:not([aria-selected="true"]):hover{color:var(--text)}
-    .seg button[aria-pressed="false"]:hover{color:var(--text);border-color:var(--faint)}
-    .btn:not(:disabled):hover{border-color:var(--faint)}
-    .btn.ghost:not(:disabled):hover{background:color-mix(in srgb,var(--accent,var(--gold)) 10%,transparent)}
+    .tab:not([aria-selected="true"]):hover{color:var(--text);background:rgba(255,255,255,.025)}
+    .seg button[aria-pressed="false"]:hover{color:var(--text);border-color:color-mix(in srgb,var(--c) 45%,var(--line))}
+    .seg button[aria-pressed="false"]:hover .sym{color:var(--muted)}
+    .btn:not(:disabled):hover{border-color:var(--muted)}
+    .btn.ghost:not(:disabled):hover{background:color-mix(in srgb,var(--accent,var(--gold)) 10%,transparent);border-color:var(--accent,var(--gold))}
+    .lemma:hover{border-color:var(--gold);color:var(--text)}
+    .lemma:hover .lnext{color:var(--gold)}
   }
-  .badge{margin-left:auto;font-family:var(--sans);font-size:11.5px;font-weight:600;letter-spacing:.02em;color:#8fdca0;
+  .badge{margin-left:auto;font-family:var(--sans);font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--ok);
     background:rgba(120,210,140,.10);border:1px solid rgba(120,210,140,.35);border-radius:999px;padding:2px 9px;white-space:nowrap}
   .fld-sub{display:block;color:var(--faint);font-size:11px;margin-top:2px;letter-spacing:.02em}
 
-  /* 比較バー */
-  .bars{display:flex;flex-direction:column;gap:11px}
-  .bar-row .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;margin-bottom:5px}
+  /* 比較バー（目盛り付き） */
+  .bars{display:flex;flex-direction:column;gap:13px}
+  .bar-row .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;margin-bottom:6px}
   .bar-row .name{font-weight:600}
   .bar-row .val{font-family:var(--mono);color:var(--muted)}
-  .track{height:12px;border-radius:6px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
-  .fill{height:100%;border-radius:6px 0 0 6px;transition:width .35s ease}
-  .cmp-note{font-size:11px;color:var(--faint);margin-top:10px;font-family:var(--mono)}
+  .track{position:relative;height:10px;border-radius:5px;background:
+      repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(150,172,214,.12) calc(10% - 1px) 10%),rgba(8,10,16,.7);
+    border:1px solid var(--line);overflow:hidden}
+  .fill{height:100%;border-radius:5px;transition:width .5s cubic-bezier(.2,.7,.2,1);
+    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.45),#000);mask-image:linear-gradient(90deg,rgba(0,0,0,.45),#000)}
+  .cmp-note{font-size:11px;color:var(--faint);margin:12px 0 0;font-family:var(--mono)}
 
   /* 対応表 */
   table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
-  th{color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+  th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line)}
+  tbody tr:last-child td{border-bottom:0}
+  th{color:var(--muted);font-weight:600;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
   td.mono,th.mono{font-family:var(--mono)}
-  td .ch{display:inline-block;min-width:1.4em;text-align:center;background:var(--surface2);border-radius:5px;padding:1px 5px}
-  .tbl-scroll{max-height:260px;overflow:auto;border-radius:10px;border:1px solid var(--line)}
-  .tbl-scroll table th{position:sticky;top:0;background:var(--surface);z-index:1}
+  td .ch{display:inline-block;min-width:1.6em;text-align:center;background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .tbl-scroll{max-height:270px;overflow:auto;border-radius:10px;border:1px solid var(--line);background:rgba(8,10,16,.45)}
+  .tbl-scroll table th{position:sticky;top:0;background:var(--surface-solid);z-index:1}
 
   /* デコード出力 */
-  .out{font-family:var(--mono);font-size:16px;word-break:break-all;white-space:pre-wrap;background:var(--bg);
-    border:1px solid var(--line);border-radius:10px;padding:13px;min-height:52px}
+  .out{font-family:var(--mono);font-size:17px;word-break:break-all;white-space:pre-wrap;background:rgba(8,10,16,.75);
+    border:1px solid var(--line);border-radius:10px;padding:13px 14px;min-height:54px}
   .out.empty{color:var(--faint)}
 
-  footer{margin-top:26px;text-align:center;font-size:11px;color:var(--faint);font-family:var(--mono);letter-spacing:.04em}
+  footer{position:relative;margin-top:34px;padding-top:20px;text-align:center;font-size:11px;color:var(--faint);font-family:var(--mono);letter-spacing:.05em}
+  footer::before{content:"";position:absolute;top:0;left:25%;right:25%;height:1px;background:var(--tri);opacity:.5}
+  footer .qed{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
   .hidden{display:none!important}
   ::selection{background:rgba(224,176,100,.28)}
-  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media (max-width:420px){
+    header{grid-template-columns:52px 1fr;gap:12px}
+    .emblem{width:52px;height:52px}
+    h1{font-size:27px} h1 .en{font-size:16px}
+    .seg button{font-size:12.5px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
 </style>
 </head>
 <body>
+<canvas id="ulam" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
-    <div class="kicker">Formal Systems · 数の言語</div>
-    <h1>ゲーデル数化 <span class="en">Gödel numbering</span></h1>
-    <p class="lede">文字列を一意な自然数へ符号化する3方式を、逆変換つきで。</p>
+    <!-- 紋章: 外接円・正三角形・内接円・正方形・黄金螺旋（定規とコンパスの作図） -->
+    <svg class="emblem" viewBox="-34 -34 68 68" aria-hidden="true">
+      <circle class="e-ring" r="32"/>
+      <circle class="e-c" r="26"/>
+      <line class="e-ax" x1="-30" y1="0" x2="30" y2="0"/><line class="e-ax" x1="0" y1="-30" x2="0" y2="30"/>
+      <rect class="e-sq" x="-18.38" y="-18.38" width="36.77" height="36.77" transform="rotate(45)"/>
+      <polygon class="e-tri" points="0,-26 22.52,13 -22.52,13"/>
+      <circle class="e-in" r="13"/>
+      <path class="e-spiral" d="M0 0 a1.6 1.6 0 0 1 1.6 1.6 a3.2 3.2 0 0 1 -3.2 3.2 a4.8 4.8 0 0 1 -4.8 -4.8 a8 8 0 0 1 8 -8 a12.9 12.9 0 0 1 12.9 12.9"/>
+      <circle class="e-pt" cx="0" cy="-26" r="1.5"/><circle class="e-pt" cx="22.52" cy="13" r="1.5"/><circle class="e-pt" cx="-22.52" cy="13" r="1.5"/>
+      <circle class="e-pt" cx="0" cy="0" r="1.2"/>
+    </svg>
+    <div>
+      <div class="kicker">Formal Systems · 数の言語</div>
+      <h1>ゲーデル数化 <span class="en">Gödel numbering</span></h1>
+      <p class="lede">文字列を一意な自然数へ符号化する3方式を、逆変換つきで。</p>
+      <p class="sig">⌜·⌝ : <b>Σ*</b> ↪ <b>ℕ</b>　単射 · 可逆 · 計算可能</p>
+    </div>
   </header>
+
+  <button class="lemma" id="lemma" type="button" aria-label="次の定理を表示">
+    <span class="lk" id="lemmaK">Thm.</span><span class="lt" id="lemmaT"></span><span class="lnext" aria-hidden="true">next ↻</span>
+  </button>
 
   <div class="tabs" role="tablist" aria-label="モード">
     <button class="tab" id="tabEnc" role="tab" aria-selected="true" aria-controls="encPanel">エンコード</button>
@@ -174,9 +279,9 @@
   </div>
 
   <div class="seg" role="group" aria-label="符号化方式">
-    <button data-m="1" aria-pressed="true"><span class="no">①</span>素数指数法</button>
-    <button data-m="2" aria-pressed="false"><span class="no">②</span>連結法</button>
-    <button data-m="3" aria-pressed="false"><span class="no">③</span>対関数</button>
+    <button data-m="1" aria-pressed="true"><span class="no">①</span>素数指数法<span class="sym" aria-hidden="true">∏ p<sub>i</sub><sup>g<sub>i</sub></sup></span></button>
+    <button data-m="2" aria-pressed="false"><span class="no">②</span>連結法<span class="sym" aria-hidden="true">1 ‖ g₁ ‖ g₂ ‖ …</span></button>
+    <button data-m="3" aria-pressed="false"><span class="no">③</span>対関数<span class="sym" aria-hidden="true">π(x, y)</span></button>
   </div>
   <div class="explain" id="explain"></div>
 
@@ -187,12 +292,12 @@
     <div class="warn" id="encWarn" role="status" aria-live="polite"></div>
 
     <div class="card hidden" id="cardFactor">
-      <h2><span class="dot" style="background:var(--gold)"></span>素因数分解（方式①）</h2>
+      <h2><span class="dot" style="background:var(--gold)"></span><span class="sec">§1</span>素因数分解（方式①）</h2>
       <div class="factor" id="factor"></div>
     </div>
 
     <div class="card hidden" id="cardNum">
-      <h2><span class="dot" id="numDot"></span>10進表記</h2>
+      <h2><span class="dot" id="numDot"></span><span class="sec">§2</span>10進表記</h2>
       <div class="num" id="num"></div>
       <div class="meta">
         <span><span class="k">総桁数</span> <b id="digits">0</b></span>
@@ -206,13 +311,13 @@
     </div>
 
     <div class="card hidden" id="cardCmp">
-      <h2><span class="dot" style="background:linear-gradient(90deg,var(--gold),var(--cyan),var(--violet))"></span>3方式の桁数比較</h2>
+      <h2><span class="dot" style="background:var(--tri)"></span><span class="sec">§3</span>3方式の桁数比較</h2>
       <div class="bars" id="bars"></div>
       <p class="cmp-note">バー長は log₁₀(桁数) に比例（桁違いの差を可視化）。実際の桁数は右側の数値。</p>
     </div>
 
     <div class="card hidden" id="cardMap">
-      <h2><span class="dot" style="background:var(--faint)"></span>文字対応表</h2>
+      <h2><span class="dot" style="background:var(--faint)"></span><span class="sec">§4</span>文字対応表</h2>
       <p class="hint">各文字 → コードポイント → 符号値（= コードポイント + 1）</p>
       <div class="tbl-scroll">
         <table>
@@ -229,7 +334,7 @@
     <textarea id="decIn" placeholder="例）1000066000067" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="text"></textarea>
     <div class="warn" id="decWarn" role="status" aria-live="polite"></div>
     <div class="card">
-      <h2><span class="dot" id="decDot"></span>復元された文字列<span class="badge hidden" id="matchBadge">✓ エンコード入力と一致</span></h2>
+      <h2><span class="dot" id="decDot"></span><span class="sec">§1</span>復元された文字列<span class="badge hidden" id="matchBadge">✓ エンコード入力と一致</span></h2>
       <div class="out empty" id="decOut" aria-live="polite">—</div>
       <div class="row"><button class="btn" id="copyDecOut">文字列をコピー</button></div>
     </div>
@@ -237,6 +342,7 @@
 
   <footer>
     <button class="btn hidden" id="installBtn" style="margin-bottom:14px">ホーム画面にインストール</button>
+    <span class="qed" aria-hidden="true">∎</span>
     <div>PWA · 完全オフライン動作 · 外部依存なし · BigInt演算</div>
   </footer>
 </div>
@@ -528,6 +634,64 @@ $('verifyBtn').addEventListener('click',()=>{
 
 setTab('enc'); setMethod(1);
 $('encIn').value='高坂麗奈'; runEncode();
+
+/* ===================== 装飾: ウラムの螺旋（背景）と定理カード — 計算ロジックには無関係 ===================== */
+(function ulamBackground(){
+  const cv=$('ulam'), ctx=cv.getContext('2d'); if(!ctx)return;
+  function draw(){
+    const w=innerWidth, h=innerHeight, dpr=Math.min(devicePixelRatio||1,2);
+    cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+    const cell = w<600 ? 9 : 11;
+    const cx = w<600 ? w*0.74 : w*0.80, cy = w<600 ? 92 : h*0.2;   // 渦の中心（右上）
+    const R = Math.hypot(Math.max(cx,w-cx),Math.max(cy,h-cy));
+    const side = Math.ceil(2*R/cell)+3, N = side*side;
+    const sieve=new Uint8Array(N+3); sieve[0]=sieve[1]=1;            // 0 = 素数
+    for(let i=2;i*i<=N+2;i++) if(!sieve[i]) for(let j=i*i;j<=N+2;j+=i) sieve[j]=1;
+    let x=0,y=0,dx=1,dy=0,len=1,stepped=0,turns=0;
+    for(let n=1;n<=N;n++){
+      if(!sieve[n]){
+        const px=cx+x*cell, py=cy-y*cell;
+        if(px>-cell&&px<w+cell&&py>-cell&&py<h+cell){
+          const fade=Math.max(0,1-Math.hypot(px-cx,py-cy)/(R*0.9));
+          const twin=!sieve[n+2]||(n>2&&!sieve[n-2]);                 // 双子素数は青
+          ctx.fillStyle = twin ? `rgba(86,196,208,${0.55*fade})` : `rgba(224,176,100,${0.46*fade})`;
+          ctx.beginPath(); ctx.arc(px,py,twin?1.25:1.05,0,6.2832); ctx.fill();
+        }
+      }
+      x+=dx; y+=dy;
+      if(++stepped===len){ stepped=0; [dx,dy]=[-dy,dx]; if(++turns%2===0) len++; }
+    }
+  }
+  draw(); addEventListener('resize',debounce(draw,200));
+})();
+
+const LEMMAS=[
+  ['Thm.','素数は無限に存在する。— ユークリッド『原論』第9巻 命題20'],
+  ['Thm.','算術の基本定理：2以上の整数の素因数分解は、順序を除いて一意。これが方式①の復元を保証する。'],
+  ['Thm.','カントールの対関数 π(x, y) は ℕ×ℕ → ℕ の全単射。これが方式③の復元を保証する。'],
+  ['Thm.','第一不完全性定理（ゲーデル, 1931）：自然数論を含む無矛盾な形式体系には、証明も反証もできない命題がある。'],
+  ['Idea','ゲーデル数化の核心：式そのものを数にすれば、数論は自分自身について語れるようになる。'],
+  ['Thm.','素数定理：x 以下の素数の個数 π(x) は x / ln x に漸近する。'],
+  ['Obs.','ウラムの螺旋（1963）：整数を渦巻き状に並べると、素数は斜めの線に偏って現れる。背景の点がそれ。'],
+  ['Conj.','双子素数予想（未解決）：差が2の素数の組は無限にあるか。背景の青い点が双子素数。'],
+  ['Thm.','ベルトランの仮説：どんな n ≥ 1 にも、n < p ≤ 2n を満たす素数 p がある。'],
+  ['Thm.','カントールの対角線論法：実数全体は自然数と1対1に対応できない（非可算）。'],
+  ['Conj.','ゴールドバッハ予想（未解決）：4以上の偶数は、2つの素数の和で表せる。'],
+  ['Id.','黄金比 φ = (1+√5)/2 ≈ 1.6180339887 は φ² = φ + 1 を満たす。紋章の渦がその形。'],
+  ['Id.','オイラーの等式：e^{iπ} + 1 = 0'],
+];
+(function lemmaCard(){
+  const k=$('lemmaK'), t=$('lemmaT'), btn=$('lemma');
+  let i=Math.floor(Math.random()*LEMMAS.length);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const show=()=>{ k.textContent=LEMMAS[i][0]; t.textContent=LEMMAS[i][1]; };
+  const next=()=>{ i=(i+1)%LEMMAS.length;
+    if(reduce){ show(); return; }
+    t.classList.add('fade'); setTimeout(()=>{ show(); t.classList.remove('fade'); },300); };
+  show();
+  btn.addEventListener('click',next);
+  if(!reduce) setInterval(()=>{ if(!document.hidden) next(); },12000);
+})();
 
 /* ===================== PWA: Service Worker + インストール ===================== */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
