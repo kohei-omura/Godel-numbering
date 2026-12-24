@@ -14,7 +14,7 @@ async function site() {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch(), errors = [];
   const app = async (init, arg) => { // 1つの context = 1つのホーム画面アプリ（別々の保存場所）
-    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block' });
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block', bypassCSP: true });
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url.slice(0, -1) });
     const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
     if (init) await page.addInitScript(init, arg);

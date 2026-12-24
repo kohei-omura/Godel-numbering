@@ -21,6 +21,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<!-- 外部との通信をページ自身が禁止する（入力した言葉や記録を外へ出さない） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b0e15">
 <meta name="description" content="文字列を3方式でゲーデル数へ符号化・逆変換する計算ツール。">
 <link rel="manifest" href="manifest.webmanifest">
@@ -272,6 +274,17 @@
   footer .qed{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
   .hidden{display:none!important}
   ::selection{background:rgba(224,176,100,.28)}
+  /* 押した時の手応え */
+  .seg button,.chip{will-change:auto} .seg button:active,.chip:active,.tab:active{transform:scale(.975)}
+  .log-main:active,.lemma:active{background:rgba(150,172,214,.07)} .log-i:active,.star:not(:disabled):active{transform:scale(.88)}
+  /* 広い画面は2列: 左に入力と数、右に肖像 */
+  @media (min-width:1080px){
+    .wrap{max-width:1120px}
+    #encPanel,#logPanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}
+    #logPanel .card{margin-top:0!important}
+    #cardArt{margin-top:0}
+    #decPanel{max-width:760px;margin:0 auto}
+  }
   @media (max-width:420px){
     header{grid-template-columns:56px 1fr;gap:12px}
     .emblem{width:56px;height:56px}
@@ -310,7 +323,8 @@
     </div>
   </header>
 
-  <button class="lemma" id="lemma" type="button" aria-label="次の定理を表示">
+  <main>
+  <button class="lemma" id="lemma" type="button" title="次の定理を表示">
     <span class="lk" id="lemmaK">Thm.</span><span class="lt" id="lemmaT"></span><span class="lnext" aria-hidden="true"><span class="w">next </span>↻</span>
   </button>
 
@@ -331,6 +345,7 @@
 
   <!-- ============ エンコード ============ -->
   <section id="encPanel" role="tabpanel" aria-labelledby="tabEnc">
+    <div class="lead">
     <div class="fldrow">
       <label class="fld" for="encIn">入力テキスト（絵文字・改行も可）</label>
       <button class="star" id="favBtn" type="button" aria-pressed="false" disabled><span aria-hidden="true">☆</span> お気に入り</button>
@@ -355,14 +370,17 @@
         <button class="btn" id="copyBtn">結果をコピー</button>
         <button class="btn hidden" id="copyDec">③デコード文字列をコピー</button>
         <button class="btn ghost" id="verifyBtn">デコードで検証 →</button>
+        <button class="btn" id="shareBtn" title="500文字までの言葉を、開くだけで同じ結果になるリンクにします">リンクを共有</button>
       </div>
+    </div>
+
     </div>
 
     <div class="card hidden" id="cardArt">
       <h2><span class="dot" style="background:var(--accent)"></span><span class="sec">§3</span>数の肖像</h2>
       <canvas id="art" role="img"></canvas>
       <p class="cmp-note">円周の弧が数字 0〜9。隣り合う数字を1本ずつ曲線で結びました。渦のねじれと中心の大きさは、入力した文字の符号値で決まります。<span id="artNote"></span>。</p>
-      <div class="row"><button class="btn ghost" id="saveArt">4K画像を保存</button></div>
+      <div class="row"><button class="btn ghost" id="saveArt">4K画像を保存</button><button class="btn" id="saveWall">壁紙を保存</button></div>
     </div>
 
     <div class="card hidden" id="cardCmp">
@@ -424,6 +442,8 @@
       <p class="cmp-note">コードには記録した言葉がそのまま入ります。LINE などには貼らないでください。すでに記録があるアプリに貼り付けた時は、両方の記録を合わせます。</p>
     </div>
   </section>
+
+  </main>
 
   <footer>
     <button class="btn hidden" id="installBtn" style="margin-bottom:14px">ホーム画面にインストール</button>
@@ -680,7 +700,8 @@ function setMethod(m){
   document.documentElement.style.setProperty('--accent',`var(${ex.c})`);
   $('decFmt').textContent = m===3 ? '（方式③は n:値 形式）' : '';
   $('decIn').placeholder = m===1?'例）2 と 3 と 5 … の累乗の積' : m===2?'例）1000066000067' : '例）2:8978';
-  clearBig(); runEncode(); runDecode();
+  clearBig(); if(sent!==null&&$('decIn').value===sent) $('decIn').value=''; sent=null;   // 別の方式の数は残さない
+  runEncode(); runDecode();
 }
 const TABS={enc:['tabEnc','encPanel'],dec:['tabDec','decPanel'],log:['tabLog','logPanel']};
 function setTab(t){
@@ -769,7 +790,7 @@ const encoder=makeRunner(m=>{
     show('cardNum',true); viewer.set(m.text); $('digits').textContent=jp(m.text.length); renderApprox(approx(m.text));
     show('copyDec',job.method===3);
     show('cardMap',true); renderMap(job.str);
-    show('cardArt',true); portrait.set(shown); records.encoded();
+    show('cardArt',true); portrait.set(shown); records.encoded(); $('shareBtn').disabled=!canShareLink(shown);
   }else if(m.type==='error'){
     shown=null; ['cardFactor','cardNum','cardArt','cardMap'].forEach(c=>show(c,false)); showWarn(w,'error',m.message); records.star();
   }else if(m.type==='compared'){ show('cardCmp',!!m.rows); if(m.rows) renderCompare(m.rows); }
@@ -783,7 +804,7 @@ function runEncode(){
 }
 
 /* ===================== デコード描画 ===================== */
-let lastDecoded=null, big=null;
+let lastDecoded=null, big=null, sent=null;      // sent = 「デコードで検証」で自動入力した数
 function clearBig(){ big=null; show('decBig',false); show('decIn',true); }
 const decoder=makeRunner(m=>{
   const out=$('decOut');
@@ -888,25 +909,59 @@ const portrait=(function(){
       cur={digits,method:s.method,str:s.str,total:s.text.length,twist:(h>>>20&1?1:-1)*(.35+(h&1023)/1023*1.05),pull:.24+(h>>>10&1023)/1023*.5}; dirty=true; lastW=cv.clientWidth;
       cv.setAttribute('aria-label',`${METHODS[s.method][0]}で得た数の数字の並びを円に描いた図`);
       $('artNote').textContent = s.text.length>ART_DIGITS ? `先頭 ${jp(ART_DIGITS)} 桁を使用` : `全 ${jp(s.text.length)} 桁を使用`;
+      for(const b of ['saveArt','saveWall']) if($(b)._file){ $(b)._file=null; $(b).textContent=SAVES[b].label; }   // 前の絵の保存待ちは破棄
       if(visible) draw(); },
+    // 壁紙: 時計とボタンを避けて円を中央やや下に置く
+    wall(W,H){ const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), S=Math.round(W*1.06), y=H*.56, u=W/1000;
+      g.fillStyle='#0b0e15'; g.fillRect(0,0,W,H);
+      g.save(); g.translate((W-S)/2,y-S/2); frame(g,S,cur); chords(g,S,cur,0,cur.digits.length-1); g.restore();
+      const glow=g.createRadialGradient(W/2,0,0,W/2,0,H*.45); glow.addColorStop(0,rgba(ACC[cur.method],.10)); glow.addColorStop(1,rgba(ACC[cur.method],0));
+      g.globalCompositeOperation='lighter'; g.fillStyle=glow; g.fillRect(0,0,W,H); g.globalCompositeOperation='source-over';
+      const ch=Array.from(cur.str.replace(/\s+/g,' ')); g.textAlign='center'; g.fillStyle='rgba(233,236,244,.9)';
+      g.font=`600 ${u*38}px "Iowan Old Style",Palatino,Georgia,"Hiragino Mincho ProN","Yu Mincho",serif`;
+      g.fillText(`⌜${ch.slice(0,14).join('')}${ch.length>14?'…':''}⌝`,W/2,y+S*.5+u*58); return c; },
     render(S){ const c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d');
       frame(g,S,cur); chords(g,S,cur,0,cur.digits.length-1); caption(g,S,cur); return c; },
   };
 })();
-async function savePortrait(btn){
-  const back='4K画像を保存'; btn.disabled=true; btn.textContent='描画中…';
-  await new Promise(r=>setTimeout(r,30));
+/* 壁紙の大きさ: スマホはその端末の画素数、それ以外は 1290×2796 */
+function wallSize(){ const d=devicePixelRatio||1, w=Math.round(Math.min(screen.width,screen.height)*d), h=Math.round(Math.max(screen.width,screen.height)*d);
+  return matchMedia('(pointer:coarse)').matches&&w>=600&&h/w>1.2&&w*h<16e6 ? [w,h] : [1290,2796]; }
+const SAVES={ saveArt:{label:'4K画像を保存',name:'godel-portrait-4096.png',make:()=>portrait.render(4096)},
+              saveWall:{label:'壁紙を保存',name:'godel-wallpaper.png',make:()=>portrait.wall(...wallSize())} };
+async function saveImage(btn){
+  const {label,name,make}=SAVES[btn.id]; let file=btn._file; btn._file=null; btn.disabled=true;
   try{
-    const c=portrait.render(4096), blob=await new Promise(r=>c.toBlob(r,'image/png')); c.width=c.height=0;
-    if(!blob) throw new Error('no blob');
-    const file=new File([blob],'godel-portrait-4096.png',{type:'image/png'});
+    if(!file){ btn.textContent='描画中…'; await new Promise(r=>setTimeout(r,30));
+      const c=make(), blob=await new Promise(r=>c.toBlob(r,'image/png')); c.width=c.height=0;
+      if(!blob) throw new Error('no blob');
+      file=new File([blob],name,{type:'image/png'}); }
     // スマホは共有シート（「画像を保存」で写真へ）、PCはダウンロード
     if(matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files:[file]})){
-      try{ await navigator.share({files:[file]}); btn.disabled=false; flash(btn,'完了',back); return; }
-      catch(e){ if(e.name==='AbortError'){ btn.disabled=false; btn.textContent=back; return; } } }
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=file.name; a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),60000); btn.disabled=false; flash(btn,'保存しました',back);
-  }catch(e){ btn.disabled=false; flash(btn,'保存できませんでした',back,false); }
+      try{ await navigator.share({files:[file]}); btn.disabled=false; flash(btn,'完了',label); return; }
+      catch(e){ btn.disabled=false;
+        if(e.name==='AbortError'){ btn.textContent=label; return; }
+        // 描画に時間がかかると、端末が「押した直後ではない」と見て共有を断る。絵は出来ているので、次の1回は即座に開く
+        if(e.name==='NotAllowedError'){ btn._file=file; btn.textContent='もう一度押して保存'; return; } } }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000); btn.disabled=false; flash(btn,'保存しました',label);
+  }catch(e){ btn.disabled=false; flash(btn,'保存できませんでした',label,false); }
+}
+
+/* ===================== 共有リンク: 言葉と方式をアドレスの # 以降に入れる（# 以降はサーバーに送られない） ===================== */
+const SHARE_MAX=500;
+const shareURL=s=>`${location.href.split('#')[0].split('?')[0]}#m=${s.method}&t=${encodeURIComponent(s.str)}`;
+const canShareLink=s=>{ try{ return !!s && s.str.length<=SHARE_MAX && !!shareURL(s); }catch(e){ return false; } };
+async function shareLink(btn){
+  if(!canShareLink(shown)) return; const url=shareURL(shown);
+  if(matchMedia('(pointer:coarse)').matches && navigator.share){ try{ await navigator.share({title:'ゲーデル数化',url}); return; }catch(e){ if(e.name==='AbortError') return; } }
+  copyText(url,btn,'リンクを共有');
+}
+/* リンクから開かれた時: 言葉と方式を取り出し、アドレスは元に戻す */
+function takeLink(){
+  const q=new URLSearchParams(location.hash.slice(1)), t=q.get('t'); if(!t) return null;
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+  return { t:t.slice(0,SHARE_MAX), m:['1','2','3'].includes(q.get('m'))?+q.get('m'):1 };
 }
 
 /* ===================== 記録: 履歴・お気に入り（この端末の localStorage だけに保存） =====================
@@ -918,7 +973,7 @@ const records=(function(){
   const KEY='godel_history', MAX=100, MAX_LEN=5000;
   let onlyFav=false, touched=false, waiting=null;
   const clean=raw=>{ let a; try{ a=JSON.parse(raw); }catch(e){} 
-    return (Array.isArray(a)?a:[]).filter(x=>x&&typeof x.t==='string'&&x.t&&x.t.length<=MAX_LEN&&METHODS[x.m]&&Number.isFinite(x.at))
+    return (Array.isArray(a)?a:[]).filter(x=>x&&typeof x.t==='string'&&x.t&&x.t.length<=MAX_LEN&&[1,2,3].includes(x.m)&&x.at>0&&x.at<864e13)
       .map(x=>({t:x.t,m:+x.m,n:Number.isFinite(x.n)?x.n:0,at:x.at,f:x.f?1:0})); };
   const read=()=>{ try{ return clean(localStorage.getItem(KEY)); }catch(e){ return []; } };
   // 同じ文字列は新しい方を採り、お気に入りはどちらかに付いていれば残す
@@ -951,7 +1006,7 @@ const records=(function(){
       del.setAttribute('aria-label',`削除: ${short}`); del.onclick=()=>{ remove([x],'1件削除しました'); refocus(i,2); };
       li.append(main,fav,del); frag.append(li); });
     if(!list.length) frag.append(el('li','none',onlyFav?'お気に入りはまだありません。エンコード画面の「☆ お気に入り」で残せます。':'まだ記録がありません。言葉を変換すると、ここに残ります。'));
-    $('logs').replaceChildren(frag); $('logClear').disabled=!all.some(x=>!x.f);
+    $('logs').replaceChildren(frag); $('logClear').disabled=!all.some(x=>!x.f); $('moveCopy').disabled=!all.length;
     $('logAll').setAttribute('aria-pressed',!onlyFav); $('logFav').setAttribute('aria-pressed',onlyFav);
   }
   // 描き直した後も、キーボードや読み上げの位置を保つ
@@ -1031,7 +1086,7 @@ const records=(function(){
         + '<div style="font-size:12px;line-height:1.7;margin:4px 0 8px;opacity:.85">前の' + name + 'の「記録」→「引き継ぎコードをコピー」を押してから、ここで貼り付けると、履歴とお気に入りがそのまま戻ります。</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-move="paste">貼り付けて引き継ぐ</button>'
         + '<button class="btn ghost" data-move="close">閉じる</button></div>'
-        + '<textarea id="' + id + '" rows="3" placeholder="自動で読めない時は、ここに長押しで貼り付け" style="display:none;width:100%;margin-top:8px;font-size:12px"></textarea></div>';
+        + '<textarea id="' + id + '" rows="3" placeholder="自動で読めない時は、ここに長押しで貼り付け" style="display:none;margin-top:8px"></textarea></div>';
       el.querySelector('[data-move=paste]').onclick = function(){ paste(id); };
       el.querySelector('[data-move=close]').onclick = function(){ try{ sessionStorage.setItem(P + 'off', '1'); }catch(e){} renderBar(elId); };
     }
@@ -1074,7 +1129,9 @@ $('decIn').addEventListener('input',debounce(runDecode,160));
 $('copyBtn').addEventListener('click',e=>{ if(shown){ copyText(shown.text,e.currentTarget,'結果をコピー'); records.remember(); } });
 $('copyDec').addEventListener('click',e=>{ if(shown){ copyText(shown.code,e.currentTarget,'③デコード文字列をコピー'); records.remember(); } });
 $('copyDecOut').addEventListener('click',e=>{ if(lastDecoded!=null) copyText(lastDecoded,e.currentTarget,'文字列をコピー'); });
-$('saveArt').addEventListener('click',e=>{ savePortrait(e.currentTarget); records.remember(); });
+for(const id in SAVES) $(id).addEventListener('click',e=>{ saveImage(e.currentTarget); records.remember(); });
+$('shareBtn').addEventListener('click',e=>{ shareLink(e.currentTarget); records.remember(); });
+addEventListener('hashchange',()=>{ const l=takeLink(); if(l){ $('encIn').value=l.t; setTab('enc'); setMethod(l.m); scrollTo(0,0); } });
 $('decBigClear').addEventListener('click',()=>{ clearBig(); $('decIn').value=''; runDecode(); $('decIn').focus(); });
 // エンコード結果をデコード欄へ送り、往復で元に戻ることをその場で確かめる
 $('verifyBtn').addEventListener('click',()=>{
@@ -1083,11 +1140,12 @@ $('verifyBtn').addEventListener('click',()=>{
   clearBig();
   if(shown.code.length>BIG_INPUT){ big=shown.code; $('decIn').value=''; show('decIn',false); show('decBig',true);
     $('decBigText').textContent=`エンコード結果 ${jp(shown.text.length)} 桁を受け取りました`; }
-  else $('decIn').value=shown.code;
+  else sent=$('decIn').value=shown.code;
   setTab('dec'); runDecode(); scrollTo({top:0,behavior:reduceMotion.matches?'auto':'smooth'});
 });
 
-$('encIn').value=$('encIn').value||'高坂麗奈'; setTab('enc'); setMethod(1); Move.renderBar('movebar');
+const link=takeLink();
+$('encIn').value=link?link.t:$('encIn').value||'高坂麗奈'; setTab('enc'); setMethod(link?link.m:1); Move.renderBar('movebar');
 
 /* ===================== 装飾: ウラムの螺旋（背景）と定理カード — 計算ロジックには無関係 ===================== */
 (function ulamBackground(){

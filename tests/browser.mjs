@@ -7,7 +7,7 @@ export const skip = !chromium && 'playwright なし';
 export const PAGE = 'file://' + fileURLToPath(new URL('../index.html', import.meta.url));
 export async function open(opts = {}, init) {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 375, height: 812 }, ...opts });
+  const page = await browser.newPage({ bypassCSP: true, viewport: { width: 375, height: 812 }, ...opts });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   if (init) await page.addInitScript(init);
