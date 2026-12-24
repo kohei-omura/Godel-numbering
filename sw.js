@@ -1,5 +1,5 @@
 /* ゲーデル数化アプリ Service Worker — 完全オフライン動作（外部依存ゼロ） */
-const CACHE = 'godel-v6';
+const CACHE = 'godel-v7';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icon.png?v=2', './icon-192.png?v=2', './apple-touch-icon.png?v=2', './favicon-32.png?v=2'];
 
@@ -26,11 +26,18 @@ self.addEventListener('fetch', (e) => {
     return res;
   };
   if (req.mode === 'navigate') {
-    // ページ本体はネット優先 → 更新がすぐ届く。オフライン時はキャッシュ
-    e.respondWith(
-      fetch(req).then(save)
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
-    );
+    // ページ本体はネット優先で更新をすぐ届ける。ただし電波が弱く2.5秒待っても来なければ、
+    // 保存済みの画面を先に出す（届いた新しい版は次に開いた時に使う）
+    const isApp = ['./', './index.html'].some((u) => new URL(u, self.location).pathname === new URL(req.url).pathname);
+    const saved = () => caches.match('./index.html');
+    const net = fetch(req).then((res) => {
+      if (!isApp || !res.ok) return res;
+      const copy = res.clone();
+      return caches.open(CACHE).then((c) => c.put('./index.html', copy)).then(() => res, () => res);
+    });
+    e.waitUntil(net.catch(() => {}));
+    const slow = new Promise((r) => setTimeout(r, 2500)).then(saved).then((r) => (isApp && r) || net);
+    e.respondWith(Promise.race([net, slow]).catch(() => saved()));
     return;
   }
   // その他（アイコン・manifest）はキャッシュ優先
