@@ -58,3 +58,47 @@ test('数値入力の正規化（全角・空白・改行・カンマ）', () =>
   assert.equal(C.normalizeIntInput('２：１２３４'), '2:1234');
   assert.equal(C.normalizeIntInput('1_000_066'), '1000066');
 });
+
+test('方式①: 大小の符号値が混ざっても往復一致する（剰余木の見当が外れる場合）', () => {
+  const pool = ['\0', 'a', 'z', 'é', 'あ', '高', '\uFFFF', '😀'];
+  let seed = 7;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let t = 0; t < 40; t++) {
+    const s = Array.from({ length: 1 + rnd(7) }, () => pool[rnd(pool.length)]).join('');
+    assert.equal(C.decodePrime(C.encodePrime(s).value), s, JSON.stringify(s));
+  }
+  assert.equal(C.decodePrime(C.encodePrime('\0'.repeat(300)).value), '\0'.repeat(300));
+  assert.equal(C.decodePrime(C.encodePrime('\u{10FFFF}').value), '\u{10FFFF}');
+});
+
+test('方式①: 構造が違う数は拒否する', () => {
+  for (const n of [3n, 2n * 5n, 2n ** 5n * 3n ** 2n * 7n, 2n ** 66n * 1000003n, 2n ** 9n * 3n ** 9n * 11n ** 40n]) {
+    assert.throws(() => C.decodePrime(n), /構造ではありません/, String(n));
+  }
+});
+
+test('桁数は文字列に直した長さと必ず一致する（10の累乗の境目を含む）', () => {
+  for (let k = 0; k < 400; k += 7) {
+    for (const n of [10n ** BigInt(k), 10n ** BigInt(k) - 1n, 10n ** BigInt(k) + 1n, 7n ** BigInt(k)]) {
+      if (n >= 0n) assert.equal(C.digitsOf(n), n.toString().length, `k=${k}`);
+    }
+  }
+});
+
+test('整数平方根は境目でも正しい', () => {
+  for (let i = 0n; i < 3000n; i++) { const r = C.isqrt(i); assert.ok(r * r <= i && (r + 1n) ** 2n > i); }
+  for (let i = 5; i < 900; i += 13) {
+    const b = (1n << BigInt(i)) + 3n;
+    assert.equal(C.isqrt(b * b), b); assert.equal(C.isqrt(b * b - 1n), b - 1n); assert.equal(C.isqrt(b * b + 1n), b);
+  }
+});
+
+test('素数表と仕事の単位（Worker と同じ入口）', () => {
+  assert.deepEqual([0, 1, 2, 3, 24, 999].map((i) => C.primeAt(i)), [2, 3, 5, 7, 97, 7919]);
+  const out = [];
+  C.runJob({ id: 1, type: 'encode', method: 3, str: 'AB' }, (m) => out.push(m));
+  assert.equal(out[0].text, String((66 + 67) * (66 + 67 + 1) / 2 + 67));
+  assert.equal(out[1].done, true);
+  C.runJob({ id: 2, type: 'decode', method: 3, text: `2:${out[0].text}` }, (m) => out.push(m));
+  assert.equal(out[2].result, 'AB');
+});

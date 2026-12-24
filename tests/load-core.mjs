@@ -11,6 +11,7 @@ const NAMES = [
   'encodePrime', 'decodePrime', 'encodeConcat', 'decodeConcat',
   'encodePairing', 'decodePairing', 'digitsOf', 'approx', 'isqrt',
   'estimatePrimeDigits', 'normalizeIntInput', 'PRIME_MAX_DIGITS',
+  'primeAt', 'compareJob', 'runJob',
 ];
 const ctx = {};
 vm.createContext(ctx);
