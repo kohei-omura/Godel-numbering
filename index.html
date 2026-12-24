@@ -242,6 +242,31 @@
     border:1px solid var(--line);border-radius:10px;padding:13px 14px;min-height:54px}
   .out.empty{color:var(--faint)}
 
+  /* 記録 */
+  .fldrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .fldrow label.fld{margin:0 2px}
+  .star{flex:none;min-height:44px;padding:0 4px 0 10px;border:0;background:none;color:var(--muted);font:600 13px var(--sans);cursor:pointer;white-space:nowrap;transition:color .18s}
+  .star span{font-size:17px;vertical-align:-1px} .star[aria-pressed="true"]{color:var(--gold)} .star:disabled{opacity:.42;cursor:default}
+  .chips{display:flex;gap:8px;margin-bottom:12px}
+  .chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line-hi);background:none;color:var(--muted);font:600 13px var(--sans);cursor:pointer;transition:.18s}
+  .chip[aria-pressed="true"]{border-color:var(--accent);color:var(--text);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+  .logs{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;background:rgba(8,10,16,.45);outline:none}
+  .logs li{display:flex;align-items:stretch;border-bottom:1px solid var(--line)} .logs li:last-child{border-bottom:0}
+  .logs .none{padding:22px 16px;color:var(--muted);font-size:13px;line-height:1.7;text-align:center;display:block}
+  .log-main{flex:1;min-width:0;padding:11px 4px 11px 13px;border:0;background:none;color:var(--text);text-align:left;font-family:var(--sans);cursor:pointer}
+  .log-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+  .log-m{display:block;margin-top:3px;font-size:11.5px;color:var(--faint)}
+  .log-i{flex:none;width:44px;min-height:44px;border:0;background:none;color:var(--faint);font-size:18px;cursor:pointer;transition:color .18s}
+  .log-i[aria-pressed="true"]{color:var(--gold)}
+  .star:focus-visible,.chip:focus-visible,.log-main:focus-visible,.log-i:focus-visible,.toast button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+  .steps{margin:0;padding-left:1.5em;font-size:13.5px;line-height:1.9;color:var(--muted)}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 32px);
+    padding:4px 16px;min-height:48px;border-radius:12px;border:1px solid var(--line-hi);background:var(--surface2);color:var(--text);font-size:13.5px;line-height:1.5;
+    box-shadow:0 14px 34px -10px #000;opacity:0;visibility:hidden;transform:translate(-50%,10px);transition:opacity .2s,transform .2s,visibility .2s}
+  .toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  .toast button{flex:none;min-height:44px;padding:0 6px 0 12px;border:0;background:none;color:var(--gold);font:600 13.5px var(--sans);cursor:pointer}
+  @media (hover:hover){ .log-main:hover .log-t,.log-i:hover,.star:not(:disabled):hover,.chip:hover{color:var(--gold)} }
+
   footer{position:relative;margin-top:34px;padding-top:20px;text-align:center;font-size:11px;color:var(--faint);font-family:var(--mono);letter-spacing:.05em}
   footer::before{content:"";position:absolute;top:0;left:25%;right:25%;height:1px;background:var(--tri);opacity:.5}
   footer .qed{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
@@ -289,21 +314,27 @@
     <span class="lk" id="lemmaK">Thm.</span><span class="lt" id="lemmaT"></span><span class="lnext" aria-hidden="true"><span class="w">next </span>↻</span>
   </button>
 
+  <div id="movebar"></div>
+
   <div class="tabs" role="tablist" aria-label="モード">
     <button class="tab" id="tabEnc" role="tab" aria-selected="true" aria-controls="encPanel">エンコード</button>
     <button class="tab" id="tabDec" role="tab" aria-selected="false" aria-controls="decPanel">デコード</button>
+    <button class="tab" id="tabLog" role="tab" aria-selected="false" aria-controls="logPanel">記録</button>
   </div>
 
-  <div class="seg" role="group" aria-label="符号化方式">
+  <div class="seg" id="seg" role="group" aria-label="符号化方式">
     <button data-m="1" aria-pressed="true"><span class="no">①</span>素数指数法<span class="sym" aria-hidden="true">∏ p<sub>i</sub><sup>g<sub>i</sub></sup></span></button>
     <button data-m="2" aria-pressed="false"><span class="no">②</span>連結法<span class="sym" aria-hidden="true">1 ‖ g₁ ‖ g₂ ‖ …</span></button>
     <button data-m="3" aria-pressed="false"><span class="no">③</span>対関数<span class="sym" aria-hidden="true">π(x, y)</span></button>
   </div>
-  <div class="explain"><span id="explain"></span></div>
+  <div class="explain" id="explainBox"><span id="explain"></span></div>
 
   <!-- ============ エンコード ============ -->
   <section id="encPanel" role="tabpanel" aria-labelledby="tabEnc">
-    <label class="fld" for="encIn">入力テキスト（日本語・絵文字・改行・空白すべて可）</label>
+    <div class="fldrow">
+      <label class="fld" for="encIn">入力テキスト（絵文字・改行も可）</label>
+      <button class="star" id="favBtn" type="button" aria-pressed="false" disabled><span aria-hidden="true">☆</span> お気に入り</button>
+    </div>
     <textarea id="encIn" placeholder="例）高坂麗奈  /  AB  /  😀" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
     <div class="warn" id="encWarn" role="status" aria-live="polite"></div>
 
@@ -365,12 +396,42 @@
     </div>
   </section>
 
+  <!-- ============ 記録（履歴・お気に入り・引き継ぎ） ============ -->
+  <section id="logPanel" class="hidden" role="tabpanel" aria-labelledby="tabLog">
+    <div class="card" style="margin-top:0">
+      <h2><span class="dot" style="background:var(--accent)"></span><span class="sec">§1</span>変換した言葉</h2>
+      <div class="chips" role="group" aria-label="絞り込み">
+        <button class="chip" id="logAll" aria-pressed="true">すべて</button>
+        <button class="chip" id="logFav" aria-pressed="false">★ お気に入り</button>
+      </div>
+      <ul class="logs" id="logs" tabindex="-1"></ul>
+      <p class="cmp-note">新しい順に100件まで。お気に入りは件数に関係なく残ります。記録はこの端末の中だけに保存します。</p>
+      <div class="row"><button class="btn" id="logClear">履歴を消す（お気に入りは残す）</button></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot" style="background:var(--accent)"></span><span class="sec">§2</span>アプリの入れ直し（引き継ぎ）</h2>
+      <ol class="steps">
+        <li>今のアプリで「引き継ぎコードをコピー」</li>
+        <li>Safari でこのページを開き「ホーム画面に追加」</li>
+        <li>新しいアプリで「貼り付けて引き継ぐ」</li>
+        <li>記録が戻ったのを確かめてから、古いアプリを削除</li>
+      </ol>
+      <div class="row">
+        <button class="btn ghost" id="moveCopy">引き継ぎコードをコピー</button>
+        <button class="btn" id="movePaste">貼り付けて引き継ぐ</button>
+      </div>
+      <textarea id="movepaste_s" rows="3" aria-label="引き継ぎコード" placeholder="自動で読めない時は、ここに長押しで貼り付けてから、もう一度「貼り付けて引き継ぐ」" style="display:none;margin-top:12px"></textarea>
+      <p class="cmp-note">コードには記録した言葉がそのまま入ります。LINE などには貼らないでください。すでに記録があるアプリに貼り付けた時は、両方の記録を合わせます。</p>
+    </div>
+  </section>
+
   <footer>
     <button class="btn hidden" id="installBtn" style="margin-bottom:14px">ホーム画面にインストール</button>
     <span class="qed" aria-hidden="true">∎</span>
     <div>PWA · 完全オフライン動作 · 外部依存なし · BigInt演算</div>
   </footer>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button class="hidden" id="toastUndo" type="button">元に戻す</button></div>
 
 <script id="core">
 "use strict";
@@ -621,12 +682,13 @@ function setMethod(m){
   $('decIn').placeholder = m===1?'例）2 と 3 と 5 … の累乗の積' : m===2?'例）1000066000067' : '例）2:8978';
   clearBig(); runEncode(); runDecode();
 }
+const TABS={enc:['tabEnc','encPanel'],dec:['tabDec','decPanel'],log:['tabLog','logPanel']};
 function setTab(t){
   tab=t;
-  $('tabEnc').setAttribute('aria-selected',t==='enc');
-  $('tabDec').setAttribute('aria-selected',t==='dec');
-  $('tabEnc').tabIndex = t==='enc'?0:-1; $('tabDec').tabIndex = t==='dec'?0:-1;
-  show('encPanel',t==='enc'); show('decPanel',t==='dec');
+  for(const k in TABS){ const [btn,panel]=TABS[k], on=k===t;
+    $(btn).setAttribute('aria-selected',on); $(btn).tabIndex=on?0:-1; show(panel,on); }
+  show('seg',t!=='log'); show('explainBox',t!=='log');
+  if(t==='log') records.render();
 }
 function showWarn(el,type,msg){ el.className='warn show '+type; el.textContent=msg; }
 function hideWarn(el){ el.className='warn'; }
@@ -707,16 +769,16 @@ const encoder=makeRunner(m=>{
     show('cardNum',true); viewer.set(m.text); $('digits').textContent=jp(m.text.length); renderApprox(approx(m.text));
     show('copyDec',job.method===3);
     show('cardMap',true); renderMap(job.str);
-    show('cardArt',true); portrait.set(shown);
+    show('cardArt',true); portrait.set(shown); records.encoded();
   }else if(m.type==='error'){
-    shown=null; ['cardFactor','cardNum','cardArt','cardMap'].forEach(c=>show(c,false)); showWarn(w,'error',m.message);
+    shown=null; ['cardFactor','cardNum','cardArt','cardMap'].forEach(c=>show(c,false)); showWarn(w,'error',m.message); records.star();
   }else if(m.type==='compared'){ show('cardCmp',!!m.rows); if(m.rows) renderCompare(m.rows); }
 },on=>setBusy('encPanel',on));
 function setBusy(panel,on){ $(panel).setAttribute('aria-busy',on); $(panel).classList.toggle('busy',on); }
 
 function runEncode(){
   const str=$('encIn').value;
-  if(str===''){ encoder.cancel(); shown=null; hideWarn($('encWarn')); encCards.forEach(c=>show(c,false)); return; }
+  if(str===''){ encoder.cancel(); shown=null; hideWarn($('encWarn')); encCards.forEach(c=>show(c,false)); records.star(); return; }
   pending={type:'encode',method,str}; encoder.run(pending);
 }
 
@@ -847,25 +909,177 @@ async function savePortrait(btn){
   }catch(e){ btn.disabled=false; flash(btn,'保存できませんでした',back,false); }
 }
 
+/* ===================== 記録: 履歴・お気に入り（この端末の localStorage だけに保存） =====================
+   1件 = {t:文字列, m:方式, n:桁数, at:時刻, f:お気に入り}。同じ文字列は1件にまとめる。
+   打っている途中の文字は残さず、入力を終えた時・コピーや検証をした時に残す */
+function toast(msg,undo){ const el=$('toast'); $('toastText').textContent=msg; show('toastUndo',!!undo); $('toastUndo').onclick=()=>{ el.classList.remove('on'); undo(); };
+  el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),undo?7000:4500); }
+const records=(function(){
+  const KEY='godel_history', MAX=100, MAX_LEN=5000;
+  let onlyFav=false, touched=false, waiting=null;
+  const clean=raw=>{ let a; try{ a=JSON.parse(raw); }catch(e){} 
+    return (Array.isArray(a)?a:[]).filter(x=>x&&typeof x.t==='string'&&x.t&&x.t.length<=MAX_LEN&&METHODS[x.m]&&Number.isFinite(x.at))
+      .map(x=>({t:x.t,m:+x.m,n:Number.isFinite(x.n)?x.n:0,at:x.at,f:x.f?1:0})); };
+  const read=()=>{ try{ return clean(localStorage.getItem(KEY)); }catch(e){ return []; } };
+  // 同じ文字列は新しい方を採り、お気に入りはどちらかに付いていれば残す
+  const merge=(...lists)=>{ const m=new Map(); for(const x of lists.flat()){ const o=m.get(x.t);
+      m.set(x.t, o ? {...(x.at>=o.at?x:o),f:o.f||x.f} : x); }
+    let k=0; return [...m.values()].sort((a,b)=>b.at-a.at).filter(x=>x.f||k++<MAX); };
+  function write(list){ try{ localStorage.setItem(KEY,JSON.stringify(merge(list))); refresh(); return true; }
+    catch(e){ toast('保存できませんでした。端末の空き容量か、ブラウザの設定を確認してください。'); return false; } }
+  const entry=(s,f=0)=>({t:s.str,m:s.method,n:s.text.length,at:Date.now(),f});
+  function remember(){ if(shown&&shown.str.length<=MAX_LEN&&shown.str.trim()) write(merge(read(),[entry(shown)])); touched=false; waiting=null; }
+  function finish(){ if(!touched) return; const v=$('encIn').value; if(shown&&shown.str===v) remember(); else waiting=v; }
+  function toggle(t){ const list=read(), x=list.find(x=>x.t===t);
+    if(x){ x.f=x.f?0:1; return write(list)&&x.f; }
+    if(!shown||shown.str!==t) return 0;
+    if(t.length>MAX_LEN){ toast(`お気に入りに残せるのは${jp(MAX_LEN)}文字までです。`); return 0; }
+    return write([...list,entry(shown,1)])?1:0; }
+  function remove(gone,msg){ const ts=new Set(gone.map(x=>x.t)); if(write(read().filter(x=>!ts.has(x.t)))) toast(msg,()=>write(merge(read(),gone))); }
+  const when=at=>{ const d=new Date(at), n=new Date(), p=v=>String(v).padStart(2,'0');
+    return d.toDateString()===n.toDateString() ? `今日 ${p(d.getHours())}:${p(d.getMinutes())}` : (d.getFullYear()!==n.getFullYear()?d.getFullYear()+'/':'')+`${d.getMonth()+1}/${d.getDate()}`; };
+  function star(){ const v=$('encIn').value, ready=!!shown&&shown.str===v&&!!v.trim(), on=ready&&read().some(x=>x.t===v&&x.f), b=$('favBtn');
+    b.disabled=!ready; b.setAttribute('aria-pressed',on); b.firstElementChild.textContent=on?'★':'☆'; }
+  function render(){
+    const all=read(), list=onlyFav?all.filter(x=>x.f):all, frag=document.createDocumentFragment();
+    const el=(tag,cls,txt)=>{ const x=document.createElement(tag); if(cls)x.className=cls; if(txt!=null)x.textContent=txt; return x; };
+    list.forEach((x,i)=>{
+      const li=el('li'), main=el('button','log-main'), fav=el('button','log-i',x.f?'★':'☆'), del=el('button','log-i','×'), short=x.t.slice(0,20);
+      main.append(el('span','log-t',x.t.replace(/\s+/g,' ')),el('span','log-m',`${METHODS[x.m][0]} · ${x.n?jp(x.n)+'桁 · ':''}${when(x.at)}`));
+      main.onclick=()=>open(x);
+      fav.setAttribute('aria-pressed',!!x.f); fav.setAttribute('aria-label',`お気に入り: ${short}`); fav.onclick=()=>{ toggle(x.t); refocus(i,1); };
+      del.setAttribute('aria-label',`削除: ${short}`); del.onclick=()=>{ remove([x],'1件削除しました'); refocus(i,2); };
+      li.append(main,fav,del); frag.append(li); });
+    if(!list.length) frag.append(el('li','none',onlyFav?'お気に入りはまだありません。エンコード画面の「☆ お気に入り」で残せます。':'まだ記録がありません。言葉を変換すると、ここに残ります。'));
+    $('logs').replaceChildren(frag); $('logClear').disabled=!all.some(x=>!x.f);
+    $('logAll').setAttribute('aria-pressed',!onlyFav); $('logFav').setAttribute('aria-pressed',onlyFav);
+  }
+  // 描き直した後も、キーボードや読み上げの位置を保つ
+  function refocus(i,k){ const li=$('logs').children, t=li[Math.min(i,li.length-1)]; ((t&&t.children[k])||$('logs')).focus({preventScroll:true}); }
+  function open(x){ touched=false; waiting=null; $('encIn').value=x.t; setTab('enc'); setMethod(x.m); scrollTo(0,0); }
+  function refresh(){ star(); if(tab==='log') render(); }
+  return { KEY, clean, read, merge, render, star, remember, finish, refresh,
+    typed(){ touched=true; waiting=null; star(); },
+    // 計算が終わった時: 入力を終えて待っていたら記録し、方式を変えただけなら同じ記録を更新する
+    encoded(){ if(waiting!=null&&waiting===shown.str) remember();
+      else if(!touched){ const l=read(), x=l.find(x=>x.t===shown.str); if(x&&(x.m!==shown.method||x.n!==shown.text.length)){ x.m=shown.method; x.n=shown.text.length; write(l); } }
+      star(); },
+    toggleCurrent(){ if(shown){ const on=toggle(shown.str); if(on) toast('お気に入りに残しました。「記録」から開けます。'); } },
+    filter(f){ onlyFav=f; render(); },
+    clear(){ const gone=read().filter(x=>!x.f); if(gone.length) remove(gone,`履歴を${jp(gone.length)}件消しました`); } };
+})();
+
+/* MOVE-BEGIN ---------- 引き継ぎコード（ヒキツギ） ----------
+   ホーム画面アプリを入れ直す時に、端末の保存データ（履歴・お気に入り）を、
+   端末内のクリップボードだけで新しいアプリへ丸ごと運ぶ。ファイルにも外部にも出さない。
+   使い方: window.Move = createMove({appName, codePrefix, keyPrefixes, isFresh, notify}); Move.renderBar('movebar'); */
+(function(root){
+  'use strict';
+  function b64e(s){ return btoa(unescape(encodeURIComponent(s))); }
+  function b64d(s){ return decodeURIComponent(escape(atob(s))); }
+  function createMove(o){
+    o = o || {};
+    var P = o.codePrefix || 'APP-MOVE1:', KP = o.keyPrefixes || [], name = o.appName || 'アプリ';
+    var note = o.notify || function(m){ try{ alert(m); }catch(e){} };
+    var ls = o.storage || root.localStorage;
+    function ours(k){ return !!k && KP.some(function(p){ return k.indexOf(p) === 0; }); }
+    function snapshot(){ var st = {}; for (var i = 0; i < ls.length; i++){ var k = ls.key(i); if (ours(k)) st[k] = ls.getItem(k); } return st; }
+    function code(){ return P + b64e(JSON.stringify({ at: new Date().toISOString(), store: snapshot() })); }
+    function parse(raw){
+      raw = String(raw || ''); var i = raw.indexOf(P); if (i < 0) return null;
+      try{ var d = JSON.parse(b64d(raw.slice(i + P.length).replace(/\s/g, '')));
+           return d && d.store && typeof d.store === 'object' ? d : null; }catch(e){ return null; }
+    }
+    function apply(raw){
+      var d = parse(raw); if (!d) return 0; var n = 0;
+      Object.keys(d.store).forEach(function(k){
+        if (!ours(k) || typeof d.store[k] !== 'string') return;
+        try{ ls.setItem(k, d.store[k]); n++; }catch(e){}
+      });
+      return n;
+    }
+    function copyFallback(t){
+      try{ var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', '');
+           ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta);
+           ta.select(); ta.setSelectionRange(0, t.length); var ok = document.execCommand('copy'); ta.remove(); return ok; }
+      catch(e){ return false; }
+    }
+    function copy(){
+      var c = code(), n = Object.keys(parse(c).store).length;
+      var done = function(ok){ note(ok ? ('引き継ぎコードをコピーしました。新しいアプリで「貼り付けて引き継ぐ」を押してください') : 'コピーできませんでした'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).then(function(){ done(true); }, function(){ done(copyFallback(c)); });
+      else done(copyFallback(c));
+    }
+    function paste(taId){
+      var ta = taId && document.getElementById(taId), typed = ta && ta.value.trim();
+      var read = typed ? Promise.resolve(typed)
+        : (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText().catch(function(){ return ''; }) : Promise.resolve(''));
+      return read.then(function(raw){
+        var n = apply(raw);
+        if (!n){ if (ta){ ta.style.display = ''; ta.focus(); } note('引き継ぎコードが見つかりません。下の欄に長押しで貼り付けてから、もう一度押してください'); return 0; }
+        var clear = (navigator.clipboard && navigator.clipboard.writeText) ? navigator.clipboard.writeText('').catch(function(){}) : Promise.resolve();
+        return clear.then(function(){ note('引き継ぎました。読み込み直します'); setTimeout(function(){ location.reload(); }, 1200); return n; });
+      });
+    }
+    function renderBar(elId){
+      var el = document.getElementById(elId || 'movebar'); if (!el) return;
+      var fresh = false; try{ fresh = (o.isFresh ? o.isFresh() : !Object.keys(snapshot()).length) && !sessionStorage.getItem(P + 'off'); }catch(e){}
+      if (!fresh){ el.innerHTML = ''; return; }
+      var id = (elId || 'movebar') + '_ta';
+      el.innerHTML = '<div class="card movecard" style="margin:0 0 16px">'
+        + '<div style="font-weight:700;font-size:14px">前のアプリから引き継ぎますか？</div>'
+        + '<div style="font-size:12px;line-height:1.7;margin:4px 0 8px;opacity:.85">前の' + name + 'の「記録」→「引き継ぎコードをコピー」を押してから、ここで貼り付けると、履歴とお気に入りがそのまま戻ります。</div>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-move="paste">貼り付けて引き継ぐ</button>'
+        + '<button class="btn ghost" data-move="close">閉じる</button></div>'
+        + '<textarea id="' + id + '" rows="3" placeholder="自動で読めない時は、ここに長押しで貼り付け" style="display:none;width:100%;margin-top:8px;font-size:12px"></textarea></div>';
+      el.querySelector('[data-move=paste]').onclick = function(){ paste(id); };
+      el.querySelector('[data-move=close]').onclick = function(){ try{ sessionStorage.setItem(P + 'off', '1'); }catch(e){} renderBar(elId); };
+    }
+    return { code: code, parse: parse, apply: apply, copy: copy, paste: paste, renderBar: renderBar, snapshot: snapshot };
+  }
+  root.createMove = createMove;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* MOVE-END */
+window.Move=createMove({ appName:'ゲーデル数化', codePrefix:'GODEL-MOVE1:', keyPrefixes:['godel_'], notify:m=>toast(m),
+  // 貼り付け先にすでに記録があれば、上書きせず合わせる
+  storage:{ get length(){ return localStorage.length; }, key:i=>localStorage.key(i), getItem:k=>localStorage.getItem(k),
+    setItem:(k,v)=>localStorage.setItem(k, k===records.KEY ? JSON.stringify(records.merge(records.read(),records.clean(v))) : v) },
+  // 案内を出すのは、ホーム画面に入れ直した直後（記録が空）だけ
+  isFresh:()=>(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)&&!records.read().length });
+
 /* ===================== 配線 ===================== */
+$('encIn').addEventListener('input',records.typed);
+$('encIn').addEventListener('blur',records.finish);
+addEventListener('pagehide',records.finish);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) records.finish(); });
+addEventListener('storage',e=>{ if(e.key===records.KEY||e.key===null) records.refresh(); });
+$('favBtn').addEventListener('click',()=>records.toggleCurrent());
+$('logAll').addEventListener('click',()=>records.filter(false));
+$('logFav').addEventListener('click',()=>records.filter(true));
+$('logClear').addEventListener('click',()=>records.clear());
+$('moveCopy').addEventListener('click',()=>Move.copy());
+$('movePaste').addEventListener('click',()=>Move.paste('movepaste_s'));
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMethod(+b.dataset.m)));
 $('tabEnc').addEventListener('click',()=>setTab('enc'));
 $('tabDec').addEventListener('click',()=>setTab('dec'));
+$('tabLog').addEventListener('click',()=>setTab('log'));
 // タブの矢印キー操作（WAI-ARIA tabs）
 document.querySelector('.tabs').addEventListener('keydown',e=>{
   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
-  const next = tab==='enc'?'dec':'enc'; setTab(next); $(next==='enc'?'tabEnc':'tabDec').focus(); e.preventDefault();
+  const ks=Object.keys(TABS), next=ks[(ks.indexOf(tab)+(e.key==='ArrowRight'?1:ks.length-1))%ks.length];
+  setTab(next); $(TABS[next][0]).focus(); e.preventDefault();
 });
 $('encIn').addEventListener('input',debounce(runEncode,120));
 $('decIn').addEventListener('input',debounce(runDecode,160));
-$('copyBtn').addEventListener('click',e=>{ if(shown) copyText(shown.text,e.currentTarget,'結果をコピー'); });
-$('copyDec').addEventListener('click',e=>{ if(shown) copyText(shown.code,e.currentTarget,'③デコード文字列をコピー'); });
+$('copyBtn').addEventListener('click',e=>{ if(shown){ copyText(shown.text,e.currentTarget,'結果をコピー'); records.remember(); } });
+$('copyDec').addEventListener('click',e=>{ if(shown){ copyText(shown.code,e.currentTarget,'③デコード文字列をコピー'); records.remember(); } });
 $('copyDecOut').addEventListener('click',e=>{ if(lastDecoded!=null) copyText(lastDecoded,e.currentTarget,'文字列をコピー'); });
-$('saveArt').addEventListener('click',e=>savePortrait(e.currentTarget));
+$('saveArt').addEventListener('click',e=>{ savePortrait(e.currentTarget); records.remember(); });
 $('decBigClear').addEventListener('click',()=>{ clearBig(); $('decIn').value=''; runDecode(); $('decIn').focus(); });
 // エンコード結果をデコード欄へ送り、往復で元に戻ることをその場で確かめる
 $('verifyBtn').addEventListener('click',()=>{
   if(!shown||shown.method!==method)return;
+  records.remember();
   clearBig();
   if(shown.code.length>BIG_INPUT){ big=shown.code; $('decIn').value=''; show('decIn',false); show('decBig',true);
     $('decBigText').textContent=`エンコード結果 ${jp(shown.text.length)} 桁を受け取りました`; }
@@ -873,7 +1087,7 @@ $('verifyBtn').addEventListener('click',()=>{
   setTab('dec'); runDecode(); scrollTo({top:0,behavior:reduceMotion.matches?'auto':'smooth'});
 });
 
-$('encIn').value=$('encIn').value||'高坂麗奈'; setTab('enc'); setMethod(1);
+$('encIn').value=$('encIn').value||'高坂麗奈'; setTab('enc'); setMethod(1); Move.renderBar('movebar');
 
 /* ===================== 装飾: ウラムの螺旋（背景）と定理カード — 計算ロジックには無関係 ===================== */
 (function ulamBackground(){

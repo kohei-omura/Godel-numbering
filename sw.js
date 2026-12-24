@@ -1,5 +1,5 @@
 /* ゲーデル数化アプリ Service Worker — 完全オフライン動作（外部依存ゼロ） */
-const CACHE = 'godel-v5';
+const CACHE = 'godel-v6';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icon.png?v=2', './icon-192.png?v=2', './apple-touch-icon.png?v=2', './favicon-32.png?v=2'];
 
