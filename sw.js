@@ -1,6 +1,7 @@
 /* ゲーデル数化アプリ Service Worker — 完全オフライン動作（外部依存ゼロ） */
-const CACHE = 'godel-v4';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.png'];
+const CACHE = 'godel-v5';
+const ASSETS = ['./', './index.html', './manifest.webmanifest',
+  './icon.png?v=2', './icon-192.png?v=2', './apple-touch-icon.png?v=2', './favicon-32.png?v=2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

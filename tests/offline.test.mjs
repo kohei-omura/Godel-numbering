@@ -10,7 +10,7 @@ test('オフライン動作と更新', { skip }, async () => {
   let extra = '';
   const server = http.createServer((q, s) => {
     const name = q.url.split('?')[0].slice(1) || 'index.html';
-    if (!['index.html', 'sw.js', 'manifest.webmanifest', 'icon.png'].includes(name)) { s.writeHead(404); return s.end(); }
+    if (!['index.html', 'sw.js', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'apple-touch-icon.png', 'favicon-32.png'].includes(name)) { s.writeHead(404); return s.end(); }
     s.writeHead(200, { 'content-type': TYPES[name.split('.').pop()] });
     const body = fs.readFileSync(new URL('../' + name, import.meta.url));
     s.end(name === 'index.html' ? body + extra : body);
